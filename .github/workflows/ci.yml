@@ -55,4 +55,5 @@ jobs:
       - run: bundle exec ruby -Ilib examples/rloo_kto.rb
       - run: bundle exec ruby -Ilib examples/lora.rb
       - run: bundle exec ruby -Ilib examples/distillation.rb
+      - run: bundle exec ruby -Ilib examples/cli.rb
       - run: gem build rbtransformersrl_ai.gemspec

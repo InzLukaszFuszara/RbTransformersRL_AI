@@ -5,9 +5,9 @@ dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO, KTO), uczenie przez w
 destylację i modele nagrody. Obliczenia wykonuje [RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch,
 bez Pythona.
 
-Wersja 0.8.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer`, `RewardTrainer`,
+Wersja 0.9.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer`, `RewardTrainer`,
 `DistillationTrainer` i metody eksperymentalne (GKD, ORPO, CPO, Online DPO) oraz modele Llama, Qwen2 i Qwen3 w formacie
-Hugging Face, także z adapterami LoRA. Plan dalszych wersji:
+Hugging Face, także z adapterami LoRA. Trening można też uruchomić poleceniem `rbtrl`. Plan dalszych wersji:
 [ROADMAP.md](ROADMAP.md).
 
 ## Instalacja
@@ -51,6 +51,24 @@ model.save_pretrained('model')
 
 [examples/sft_dpo_reward.rb](examples/sft_dpo_reward.rb) wykonuje kolejno SFT, DPO i trening modelu nagrody.
 
+## Wiersz poleceń
+
+```sh
+bundle exec rbtrl sft --model_name_or_path Qwen3-0.6B --dataset_name dane.jsonl --output_dir wynik --learning_rate 1e-5
+bundle exec rbtrl grpo --config grpo.yaml --max_steps 100
+```
+
+Polecenia `sft`, `dpo`, `kto`, `grpo`, `rloo`, `reward` i `distillation` przyjmują opcje konfiguracji danego trenera.
+Listę pokazuje `rbtrl dpo --help`, a wersje do zgłoszenia błędu `rbtrl env`.
+
+* Plik YAML ma te same nazwy opcji ([przykład](examples/sft.yaml)), a argumenty polecenia mają przed nim pierwszeństwo.
+* Listy podaje się po spacji (`--reward_weights 0.3 1.5`). Sama nazwa włącza opcję, a `--no_shuffle_dataset` wyłącza.
+* `--use_peft` z opcjami `--lora_r`, `--lora_alpha`, `--lora_target_modules` uczy adapter LoRA.
+* Ewaluacja wymaga `--eval_steps` oraz `--test_split_size 0.1` albo katalogu ze zbiorem testowym.
+* Funkcje nagrody: `--reward_funcs accuracy_reward` albo własne: `--require nagrody.rb --reward_funcs Nagrody.dlugosc`.
+* W `output_dir` powstają model, tokenizer, karta modelu `README.md` i dziennik `log.jsonl` (`--report_to csv` zmienia
+  format). Model i dane muszą być na dysku: polecenie niczego nie pobiera.
+
 ## Modele z Hugging Face
 
 Pobierz katalog modelu (`config.json`, `*.safetensors`, `tokenizer.json`, `tokenizer_config.json`), dodaj gem
@@ -77,7 +95,15 @@ Przykład: [examples/hugging_face_model.rb](examples/hugging_face_model.rb).
 
 ## Dane
 
-`train_dataset` to tablica Hashy albo `Dataset`, np. `Dataset.from_jsonl('dane.jsonl')`. Klucze mogą być napisami.
+`train_dataset` to tablica Hashy albo `Dataset`. Klucze mogą być napisami.
+
+```ruby
+Dataset.load('dane.jsonl')              # także .json, .csv i .parquet (wymaga gemu polars-df)
+Dataset.load('zbior', split: 'test')    # katalog z plikami test.jsonl lub data/test-00000-of-00001.parquet
+Dataset.from_polars(ramka)              # Polars::DataFrame lub LazyFrame
+Dataset.mixture([{ path: 'a.jsonl', fraction: 0.7 }, { path: 'b.csv', fraction: 0.3 }])
+train, test = Dataset.load('dane.jsonl').train_test_split(test_size: 0.1).values_at(:train, :test)
+```
 
 | Trener | Kolumny |
 |---|---|
@@ -286,6 +312,14 @@ okresową ewaluację i zapis:
 args = SFTConfig.new(save_steps: 100, output_dir: 'wyniki')
 trainer = SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: data, args: args)
 trainer.train(resume_from_checkpoint: 'wyniki/checkpoint-100')
+```
+
+`trainer.save_model('model')` zapisuje model, tokenizer i kartę modelu `README.md`, a `trainer.complete(['Ala ma'],
+max_new_tokens: 20)` zwraca odpowiedzi modelu. Postęp zapisują wywołania zwrotne:
+
+```ruby
+callbacks = [PrintCallback.new, JsonlLogCallback.new, CsvLogCallback.new,                   # miary
+             LogCompletionsCallback.new(prompts: ['Ala ma'], freq: 100, max_new_tokens: 20)] # odpowiedzi modelu
 ```
 
 Wczytuj tylko zaufane punkty kontrolne. Stan generatora losowego nie jest zapisywany, więc wznowienie z dropoutem

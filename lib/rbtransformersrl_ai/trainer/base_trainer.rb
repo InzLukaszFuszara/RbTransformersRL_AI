@@ -11,6 +11,7 @@ module RbTransformersRLAI
   # peft_config: LoraConfig, z którym uczy się tylko nowy adapter LoRA.
   class BaseTrainer
     include ModelSetup
+    include Publishing
 
     # Wynik train.
     TrainOutput = Struct.new(:global_step, :training_loss)

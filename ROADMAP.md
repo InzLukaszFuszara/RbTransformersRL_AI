@@ -21,8 +21,8 @@ Kryteria odbioru każdej wersji:
 | 0.6.0 | `RLOOTrainer` i `KTOTrainer` | gotowa |
 | 0.7.0 | LoRA | gotowa |
 | 0.8.0 | `DistillationTrainer` i metody eksperymentalne | gotowa |
-| 0.9.0 | Wiersz poleceń i narzędzia | następna |
-| 1.0.0 | Audyt zgodności i stabilne API | planowana |
+| 0.9.0 | Wiersz poleceń i narzędzia | gotowa |
+| 1.0.0 | Audyt zgodności i stabilne API | następna |
 
 ### 0.1.0 — podstawy i SFT
 
@@ -79,9 +79,10 @@ Kryteria odbioru każdej wersji:
 
 ### 0.9.0 — narzędzia
 
-* [ ] Polecenie `rbtrl` z podpoleceniami `sft`, `dpo`, `reward`, `grpo`, `kto`, `rloo` i konfiguracją YAML
-* [ ] Karty modeli, `LogCompletionsCallback`, zapis dziennika do CSV i JSON Lines
-* [ ] Dane z Polars i Parquet przez `rbtorch_ai/polars`
+* [x] Polecenie `rbtrl` z podpoleceniami `sft`, `dpo`, `reward`, `grpo`, `kto`, `rloo`, `distillation`, `env`
+  i konfiguracją YAML
+* [x] Karty modeli, `LogCompletionsCallback`, zapis dziennika do CSV i JSON Lines
+* [x] Dane z Polars, Parquet i CSV, łączenie zbiorów i podział na treningowy i testowy
 
 ### 1.0.0 — stabilne API
 

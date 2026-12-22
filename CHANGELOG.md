@@ -1,5 +1,14 @@
 # Dziennik zmian
 
+## 0.9.0
+
+* Polecenie `rbtrl`: trening SFT, DPO, KTO, GRPO, RLOO, modelu nagrody i destylacja z wiersza poleceń lub pliku YAML.
+* `Dataset.load` dla plików JSON Lines, JSON, CSV i Parquet oraz katalogów ze zbiorem, `Dataset.from_polars`,
+  `Dataset.mixture` i `train_test_split`.
+* `save_model` zapisuje model, tokenizer i kartę modelu (`ModelCard`), a `complete` zwraca odpowiedzi modelu.
+* `JsonlLogCallback`, `CsvLogCallback` i `LogCompletionsCallback`.
+* Nowa zależność: `csv`, które od Ruby 3.4 nie jest częścią biblioteki standardowej.
+
 ## 0.8.0
 
 * `DistillationTrainer` i `GKDTrainer`: uczeń zbliża rozkład tokenów do nauczyciela na odpowiedziach własnych, nauczyciela
