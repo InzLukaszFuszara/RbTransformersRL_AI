@@ -33,6 +33,11 @@ module RbTransformersRLAI
       (log_probs.exp * log_probs).sum([-1]).neg
     end
 
+    # Zamienia float16 i bfloat16 na float32, a pozostałe typy zostawia bez zmian.
+    def full_precision(tensor)
+      %i[float16 bfloat16].include?(tensor.dtype) ? tensor.to(dtype: :float32) : tensor
+    end
+
     # Dzieli tensor na pierwszą i drugą połowę wierszy (wybrane i odrzucone).
     def halves(tensor)
       size = tensor.size(0) / 2

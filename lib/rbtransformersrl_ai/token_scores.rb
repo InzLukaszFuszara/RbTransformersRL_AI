@@ -20,7 +20,8 @@ module RbTransformersRLAI
     # logits: [partia, długość, słownik], labels: [partia, długość]; etykiety są przesuwane o jeden token.
     def initialize(logits, labels)
       length = labels.size(1) - 1
-      logits = logits.narrow(1, 0, length)
+      # Funkcje straty są liczone w pełnej precyzji także dla modeli float16 i bfloat16.
+      logits = TensorUtils.full_precision(logits.narrow(1, 0, length))
       labels = labels.narrow(1, 1, length)
       kept = labels.ne(IGNORE_INDEX)
       @mask = kept.to(dtype: logits.scalar_type)

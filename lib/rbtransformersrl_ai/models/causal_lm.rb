@@ -2,11 +2,14 @@
 
 module RbTransformersRLAI
   module Models
-    # Model przyczynowy o budowie Llama.
+    # Model przyczynowy: Llama, Qwen2 lub Qwen3.
     #
     #   config = Models::TransformerConfig.new(vocab_size: 260)
     #   logits = Models::CausalLM.new(config).forward(input_ids) # [partia, długość, 260]
     class CausalLM < PretrainedModel
+      HEAD = 'lm_head.weight'
+      ARCHITECTURE = 'ForCausalLM'
+
       def initialize(config)
         super(config, 'causal_lm')
         @head = register_module('lm_head', Models.linear(config.hidden_size, config.vocab_size)) \
@@ -29,7 +32,7 @@ module RbTransformersRLAI
         generated = []
         Torch::NoGradGuard.new do
           while generated.length < max_new_tokens && (generated.empty? || generated.last != eos_token_id)
-            logits = forward(Torch.tensor([prompt_ids + generated]))[0][-1]
+            logits = forward(Torch.tensor([prompt_ids + generated], device: device))[0][-1]
             generated << next_token(logits, temperature, generator)
           end
         end
@@ -41,7 +44,7 @@ module RbTransformersRLAI
       def next_token(logits, temperature, generator)
         return logits.argmax.item if temperature.zero?
 
-        probabilities = (logits / temperature).softmax(-1)
+        probabilities = (logits.to(dtype: :float32) / temperature).softmax(-1)
         Torch.multinomial(probabilities, 1, false, generator: generator).item
       end
     end

@@ -12,7 +12,9 @@ module RbTransformersRLAI
       end
 
       def forward(input)
-        input * (input.square.mean([-1], true) + @eps).rsqrt * @weight
+        # Kwadraty w float16 łatwo przekraczają zakres typu.
+        wide = input.to(dtype: :float32)
+        @weight * (wide * (wide.square.mean([-1], true) + @eps).rsqrt).to(dtype: input.scalar_type)
       end
     end
 
@@ -21,9 +23,10 @@ module RbTransformersRLAI
       def initialize(config)
         super('mlp')
         sizes = [config.hidden_size, config.intermediate_size]
-        @gate = register_module('gate_proj', Models.linear(*sizes))
-        @up = register_module('up_proj', Models.linear(*sizes))
-        @down = register_module('down_proj', Models.linear(*sizes.reverse))
+        bias = config.mlp_bias
+        @gate = register_module('gate_proj', Models.linear(*sizes, bias: bias))
+        @up = register_module('up_proj', Models.linear(*sizes, bias: bias))
+        @down = register_module('down_proj', Models.linear(*sizes.reverse, bias: bias))
       end
 
       def forward(input)
@@ -36,29 +39,43 @@ module RbTransformersRLAI
       def initialize(config)
         super('self_attn')
         @config = config
-        width = config.hidden_size
-        shared = config.head_size * config.num_key_value_heads
-        @query = register_module('q_proj', Models.linear(width, width))
-        @key = register_module('k_proj', Models.linear(width, shared))
-        @value = register_module('v_proj', Models.linear(width, shared))
-        @output = register_module('o_proj', Models.linear(width, width))
+        register_projections(config)
+        # Warstwa przechowuje tylko tryb: prawdopodobieństwo dostaje scaled_dot_product_attention.
+        @dropout = register_module('attention_dropout', Torch::Nn::DropoutImpl.new(p: config.attention_dropout))
+        return unless config.query_key_norm?
+
+        @query_norm = register_module('q_norm', RMSNorm.new(config.head_size, config.rms_norm_eps))
+        @key_norm = register_module('k_norm', RMSNorm.new(config.head_size, config.rms_norm_eps))
       end
 
       # rotary: para [cos, sin], mask: tensor logiczny (prawda oznacza widoczny token).
       def forward(input, rotary, mask)
-        batch, length, width = input.sizes
-        query = rotate(split(@query.forward(input), @config.num_attention_heads), rotary)
-        key = rotate(split(@key.forward(input), @config.num_key_value_heads), rotary)
+        batch, length, = input.sizes
+        query = rotate(split(@query.forward(input), @config.num_attention_heads, @query_norm), rotary)
+        key = rotate(split(@key.forward(input), @config.num_key_value_heads, @key_norm), rotary)
         value = split(@value.forward(input), @config.num_key_value_heads)
-        attended = Torch.scaled_dot_product_attention(query, expand(key), expand(value), mask)
-        @output.forward(attended.transpose(1, 2).reshape([batch, length, width]))
+        dropout = @dropout.is_training ? @config.attention_dropout : 0.0
+        attended = Torch.scaled_dot_product_attention(query, expand(key), expand(value), mask, dropout)
+        @output.forward(attended.transpose(1, 2).reshape([batch, length, -1]))
       end
 
       private
 
-      def split(input, heads)
+      def register_projections(config)
+        width = config.hidden_size
+        full = config.head_size * config.num_attention_heads
+        shared = config.head_size * config.num_key_value_heads
+        @query = register_module('q_proj', Models.linear(width, full, bias: config.input_bias?))
+        @key = register_module('k_proj', Models.linear(width, shared, bias: config.input_bias?))
+        @value = register_module('v_proj', Models.linear(width, shared, bias: config.input_bias?))
+        @output = register_module('o_proj', Models.linear(full, width, bias: config.output_bias?))
+      end
+
+      def split(input, heads, norm = nil)
         batch, length, = input.sizes
-        input.reshape([batch, length, heads, @config.head_size]).transpose(1, 2)
+        parts = input.reshape([batch, length, heads, @config.head_size])
+        parts = norm.forward(parts) if norm
+        parts.transpose(1, 2)
       end
 
       def expand(input)
@@ -110,7 +127,7 @@ module RbTransformersRLAI
     class Backbone < Torch::Nn::Module
       def initialize(config)
         super('model')
-        @config = config
+        @rotary = RotaryEmbedding.new(config)
         @embedding = register_module('embed_tokens', Torch::Nn::EmbeddingImpl.new(config.vocab_size,
                                                                                   config.hidden_size))
         layers = Array.new(config.num_hidden_layers) { DecoderLayer.new(config) }
@@ -119,31 +136,32 @@ module RbTransformersRLAI
       end
 
       attr_reader :embedding
+      # Czy w czasie treningu liczyć bloki ponownie w backward zamiast przechowywać ich wyniki?
+      attr_accessor :gradient_checkpointing
 
       def forward(input_ids, attention_mask: nil, position_ids: nil)
         length = input_ids.size(1)
         positions = position_ids || Torch.arange(length, device: input_ids.device).unsqueeze(0)
         mask = AttentionMask.build(length, attention_mask: attention_mask, position_ids: position_ids,
                                            device: input_ids.device)
-        rotary = rotary_embedding(positions)
-        hidden = @layers.reduce(@embedding.forward(input_ids)) { |state, layer| layer.forward(state, rotary, mask) }
-        @norm.forward(hidden)
+        hidden = @embedding.forward(input_ids)
+        rotary = @rotary.forward(positions, hidden.scalar_type)
+        @norm.forward(@layers.reduce(hidden) { |state, layer| run(layer, state, rotary, mask) })
       end
 
       private
 
-      def rotary_embedding(positions)
-        steps = Torch.arange(0, @config.head_size, 2, dtype: :float32, device: positions.device)
-        frequencies = (steps * (-Math.log(@config.rope_theta) / @config.head_size)).exp
-        angles = positions.to(dtype: :float32).unsqueeze(-1) * frequencies
-        angles = Torch.cat([angles, angles], -1).unsqueeze(1)
-        [angles.cos, angles.sin]
+      def run(layer, hidden, rotary, mask)
+        return layer.forward(hidden, rotary, mask) \
+          unless gradient_checkpointing && is_training && Torch::C10::GradMode.is_enabled
+
+        GradientCheckpointing.run(layer, hidden, rotary, mask)
       end
     end
 
-    # Warstwa liniowa bez wyrazu wolnego.
-    def self.linear(input, output)
-      Torch::Nn::LinearImpl.new(Torch::Nn::LinearOptions.new(input, output).bias(false))
+    # Warstwa liniowa.
+    def self.linear(input, output, bias: false)
+      Torch::Nn::LinearImpl.new(Torch::Nn::LinearOptions.new(input, output).bias(bias))
     end
   end
 end

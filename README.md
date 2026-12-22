@@ -4,8 +4,8 @@ Gem `rbtransformersrl_ai` przenosi do Ruby trenery z biblioteki [TRL](https://gi
 dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO) i modele nagrody. Obliczenia wykonuje
 [RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch, bez Pythona.
 
-Wersja 0.3.0 obejmuje `SFTTrainer`, `DPOTrainer` i `RewardTrainer`. GRPO, RLOO, KTO, LoRA i wczytywanie modeli
-z Hugging Face są w planie: [ROADMAP.md](ROADMAP.md).
+Wersja 0.4.0 obejmuje `SFTTrainer`, `DPOTrainer` i `RewardTrainer` oraz modele Llama, Qwen2 i Qwen3 w formacie
+Hugging Face. GRPO, RLOO, KTO i LoRA są w planie: [ROADMAP.md](ROADMAP.md).
 
 ## Instalacja
 
@@ -47,6 +47,30 @@ model.save_pretrained('model')
 ```
 
 [examples/sft_dpo_reward.rb](examples/sft_dpo_reward.rb) wykonuje kolejno SFT, DPO i trening modelu nagrody.
+
+## Modele z Hugging Face
+
+Pobierz katalog modelu (`config.json`, `*.safetensors`, `tokenizer.json`, `tokenizer_config.json`), dodaj gem
+[tokenizers](https://github.com/ankane/tokenizers-ruby) i podaj ścieżkę:
+
+```ruby
+tokenizer = Tokenization::HuggingFaceTokenizer.from_pretrained('Qwen3-0.6B')
+model = Models::CausalLM.from_pretrained('Qwen3-0.6B', dtype: :float32) # bez dtype typ z pliku, np. :bfloat16
+# ... trening ...
+model.save_pretrained('wynik')
+tokenizer.save_pretrained('wynik') # katalog wczytuje też Transformers
+```
+
+* `config.json` musi mieć `model_type` równe `llama`, `qwen2` lub `qwen3`. Działa skalowanie RoPE `linear`, `llama3`
+  i `yarn`. Ustawienia, których gem nie zna, zgłaszają błąd zamiast dawać inne wyniki.
+* Szablon rozmowy Jinja z plików modelu wykonuje interpreter gema. Przy `assistant_only_loss` znane szablony (Llama 3,
+  Qwen2, Qwen2.5, Qwen3, SmolLM2, DeepSeek R1 Distill) zastępuje wersja z TRL, która zaznacza odpowiedzi asystenta.
+* Kolumny `tools` i `chat_template_kwargs` zbioru trafiają do szablonu.
+* `gradient_checkpointing: true` w konfiguracji trenera zmniejsza zużycie pamięci kosztem czasu.
+* Trening w `:bfloat16` lub `:float16` trzyma w tym typie także wagi, bo LibTorch C++ nie udostępnia tu autocast.
+  Małe zmiany wag mogą ginąć w zaokrągleniach, więc do treningu lepszy jest `:float32`.
+
+Przykład: [examples/hugging_face_model.rb](examples/hugging_face_model.rb).
 
 ## Dane
 
@@ -115,21 +139,25 @@ nie powtórzy treningu dokładnie.
 Model to moduł RbTorchAI z metodą `forward(input_ids, attention_mask:, position_ids:)` zwracającą logity
 `[partia, długość, słownik]`. DPO bez `ref_model` wymaga jeszcze metody `config` i konstruktora `new(config)`.
 
-Tokenizer dziedziczy po `Tokenization::Base`. Plik `tokenizer.json` wczytasz po dodaniu gemu
-[tokenizers](https://github.com/ankane/tokenizers-ruby):
+Tokenizer dziedziczy po `Tokenization::Base`. Sam plik `tokenizer.json` wczytasz tak:
 
 ```ruby
-Tokenization::HuggingFaceTokenizer.from_file('tokenizer.json', eos_token: '<|im_end|>')
+Tokenization::HuggingFaceTokenizer.from_file(
+  'tokenizer.json', eos_token: '<|im_end|>',
+  chat_template: ChatTemplates::JinjaTemplate.new(File.read('chat_template.jinja'))
+)
 ```
 
 ## Zgodność z TRL i ograniczenia
 
 [tools/trl_reference.py](tools/trl_reference.py) uruchamia oryginalny TRL 1.20.0 na małych losowych modelach i zapisuje
 wyniki. [Testy](test/trl_parity_test.rb) powtarzają te treningi w Ruby i porównują stratę, miary oraz wagi: 5 wariantów
-SFT, 22 DPO i 3 modelu nagrody.
+SFT, 22 DPO i 3 modelu nagrody. [tools/hugging_face_reference.py](tools/hugging_face_reference.py) zapisuje małe losowe
+modele i teksty rozmów z Transformers 5.27.1, a testy porównują z nimi logity i szablony.
 
 * Sprawdzono tylko CPU i Linux x86_64. Opcja `device` istnieje, ale GPU nie testowano.
-* Modele o budowie Llama trenuje się od losowych wag. Wag z Hugging Face jeszcze nie można wczytać.
+* Wczytywania nie sprawdzono jeszcze na prawdziwych wagach z Hugging Face, tylko na losowych modelach zapisanych przez
+  Transformers.
 * `generate` przyjmuje jeden prompt i nie ma pamięci podręcznej, więc jest wolne dla długich tekstów.
 * Kolejność losowania danych jest inna niż w Pythonie dla tego samego `seed`.
 
@@ -139,6 +167,7 @@ SFT, 22 DPO i 3 modelu nagrody.
 bundle exec rake          # RuboCop i testy
 bundle exec rake test
 python3 tools/trl_reference.py test/fixtures   # nowe wyniki odniesienia, wymaga pip install trl==1.20.0
+python3 tools/hugging_face_reference.py test/fixtures/hugging_face
 ```
 
 ## Licencja

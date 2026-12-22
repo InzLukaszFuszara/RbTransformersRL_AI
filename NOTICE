@@ -6,4 +6,7 @@ It is a Ruby port of parts of TRL (https://github.com/huggingface/trl) 1.20.0,
 Copyright 2020-2026 The HuggingFace Team, licensed under the Apache License 2.0
 (LICENSES/Apache-2.0.txt). The data formats, packing, collators, configuration
 defaults, losses and metrics follow the original Python code, rewritten in Ruby
-for RbTorch_AI.
+for RbTorch_AI. The files in lib/rbtransformersrl_ai/chat_templates are unchanged copies
+of chat templates distributed with TRL. The model configuration, rotary embedding scaling
+and chat template rendering follow Transformers (https://github.com/huggingface/transformers),
+Copyright The HuggingFace Team, also licensed under the Apache License 2.0.

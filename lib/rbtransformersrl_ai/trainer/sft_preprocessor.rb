@@ -40,7 +40,7 @@ module RbTransformersRLAI
 
     def tokenize(row)
       return tokenize_completion(row) if row.key?(:prompt)
-      return tokenize_chat(row[:messages]) if row.key?(:messages)
+      return tokenize_chat(row[:messages], DataUtils.chat_options(row)) if row.key?(:messages)
 
       text = row.fetch(@args.dataset_text_field) do
         raise ConfigurationError, "Expected a #{@args.dataset_text_field}, messages or prompt column"
@@ -48,22 +48,27 @@ module RbTransformersRLAI
       { input_ids: DataUtils.token_ids(@tokenizer, DataUtils.ensure_suffix(text, @tokenizer.eos_token)) }
     end
 
-    def tokenize_chat(messages)
-      encoded = @tokenizer.encode_chat(messages)
-      return encoded.slice(:input_ids) unless @args.assistant_only_loss
+    def tokenize_chat(messages, options)
+      return @tokenizer.encode_chat(messages, **options).slice(:input_ids) unless @args.assistant_only_loss
 
-      check_assistant_mask(encoded)
+      check_assistant_mask(@tokenizer.encode_chat(messages, chat_template: training_template, **options))
+    end
+
+    # Szablon z zaznaczonymi odpowiedziami asystenta, jak w SFTTrainer z TRL.
+    def training_template
+      @training_template ||= @tokenizer.chat_template&.training_version
     end
 
     def tokenize_completion(row)
       prompt, completion = row.fetch_values(:prompt, :completion)
+      masked = @args.assistant_only_loss && prompt.is_a?(Array)
+      options = DataUtils.chat_options(row, chat_template: masked ? training_template : nil)
       completion = DataUtils.ensure_suffix(completion, @tokenizer.eos_token) if completion.is_a?(String)
-      length, sequences = DataUtils.tokenize_continuations(@tokenizer, prompt, [completion])
-      ids = sequences.first
-      output = { input_ids: ids, completion_mask: ([0] * length) + ([1] * (ids.length - length)) }
-      return output unless @args.assistant_only_loss && prompt.is_a?(Array)
+      length, sequences = DataUtils.tokenize_continuations(@tokenizer, prompt, [completion], **options)
+      output = { input_ids: sequences[0], completion_mask: ([0] * length) + ([1] * (sequences[0].length - length)) }
+      return output unless masked
 
-      output.merge(check_assistant_mask(@tokenizer.encode_chat(prompt + completion)))
+      output.merge(check_assistant_mask(@tokenizer.encode_chat(prompt + completion, **options)))
     end
 
     def check_assistant_mask(encoded)

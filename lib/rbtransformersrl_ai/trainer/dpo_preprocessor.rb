@@ -23,7 +23,8 @@ module RbTransformersRLAI
     def tokenize(row)
       prompt, *answers = DataUtils.maybe_extract_prompt(row).fetch_values(:prompt, :chosen, :rejected)
       answers = answers.map { |text| DataUtils.ensure_suffix(text, @tokenizer.eos_token) } if prompt.is_a?(String)
-      length, (chosen, rejected) = DataUtils.tokenize_continuations(@tokenizer, prompt, answers)
+      length, (chosen, rejected) = DataUtils.tokenize_continuations(@tokenizer, prompt, answers,
+                                                                    **DataUtils.chat_options(row))
       { prompt_ids: chosen.first(length), chosen_ids: chosen.drop(length), rejected_ids: rejected.drop(length) }
     end
   end

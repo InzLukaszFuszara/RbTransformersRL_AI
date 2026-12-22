@@ -20,6 +20,7 @@ module RbTransformersRLAI
       @tokenizer = tokenizer
       @model = model
       model.to(args.device)
+      model.gradient_checkpointing_enable if args.gradient_checkpointing
       @train_dataset = prepared(train_dataset, 'train')
       @eval_dataset = prepared(eval_dataset, 'eval') if eval_dataset
       @callbacks = callbacks.dup

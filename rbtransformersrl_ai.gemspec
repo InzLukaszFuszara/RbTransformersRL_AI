@@ -10,13 +10,14 @@ Gem::Specification.new do |spec|
   spec.summary = 'Post-training of language models in Ruby: SFT, DPO and reward modeling'
   spec.description = <<~TEXT
     A Ruby port of the trainers of Hugging Face TRL on top of RbTorch_AI (LibTorch): supervised fine-tuning,
-    direct preference optimization with 16 loss types, and reward modeling, checked against TRL #{RbTransformersRLAI::TRL_VERSION}.
+    direct preference optimization with 16 loss types, and reward modeling of Llama, Qwen2 and Qwen3 models in the
+    Hugging Face format, checked against TRL #{RbTransformersRLAI::TRL_VERSION}.
 
     rbtorch_ai compiles a native extension during installation and needs LibTorch and a C++20 compiler.
   TEXT
   spec.homepage = 'https://github.com/InzLukaszFuszara/RbTransformersRL_AI'
   spec.required_ruby_version = '>= 3.3'
-  spec.files = Dir['lib/**/*.rb', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'LICENSES/*.txt']
+  spec.files = Dir['lib/**/*.{rb,jinja}', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'LICENSES/*.txt']
   spec.metadata = {
     'source_code_uri' => spec.homepage,
     'changelog_uri' => "#{spec.homepage}/blob/main/CHANGELOG.md",

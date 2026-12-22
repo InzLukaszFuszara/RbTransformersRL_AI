@@ -7,12 +7,18 @@ module RbTransformersRLAI
 
     # Zamrożona kopia modelu w trybie eval. Klasa modelu musi mieć konstruktor new(config) i metodę config.
     def create_reference_model(model)
-      reference = model.class.new(model.config)
-      parameter = model.parameters.first
-      reference.to(parameter.device)
-      reference.to(parameter.scalar_type)
+      reference = build_like(model)
       copy_parameters(model, reference)
       freeze(reference)
+    end
+
+    # Nowy model klasy type z ustawieniami, urządzeniem i typem wag modelu model.
+    def build_like(model, type = model.class)
+      parameter = model.parameters.first
+      built = type.new(model.config)
+      built.to(parameter.device)
+      built.to(parameter.scalar_type)
+      built
     end
 
     # Wyłącza gradienty i dropout.

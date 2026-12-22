@@ -13,7 +13,7 @@ module RbTransformersRLAI
 
       def initialize(chat_template: ChatTemplates::ChatML.new)
         super(eos_token: EOS, pad_token: PAD, chat_template: chat_template)
-        tokens = [PAD, EOS, *chat_template.class::SPECIAL_TOKENS]
+        tokens = [PAD, EOS, *chat_template.special_tokens]
         @special_tokens = tokens.each_with_index.to_h { |token, index| [token, 256 + index] }.freeze
         @names = @special_tokens.invert
         @pattern = Regexp.union(tokens)

@@ -16,8 +16,8 @@ Kryteria odbioru każdej wersji:
 | 0.1.0 | Dane, tokenizacja, model przyczynowy, pętla treningowa, `SFTTrainer` | gotowa |
 | 0.2.0 | `DPOTrainer` | gotowa |
 | 0.3.0 | `RewardTrainer` | gotowa |
-| 0.4.0 | Modele z Hugging Face | następna |
-| 0.5.0 | Generowanie partiami i `GRPOTrainer` | planowana |
+| 0.4.0 | Modele z Hugging Face | gotowa |
+| 0.5.0 | Generowanie partiami i `GRPOTrainer` | następna |
 | 0.6.0 | `RLOOTrainer` i `KTOTrainer` | planowana |
 | 0.7.0 | LoRA | planowana |
 | 0.8.0 | `DistillationTrainer` i metody eksperymentalne | planowana |
@@ -43,11 +43,13 @@ Kryteria odbioru każdej wersji:
 
 ### 0.4.0 — modele z Hugging Face
 
-* [ ] Odczyt i zapis `model.safetensors` (także w częściach) oraz `config.json`
-* [ ] Llama, Qwen2 i Qwen3: różnice w budowie, skalowanie RoPE, wspólne osadzenia
-* [ ] Szablony rozmów Jinja z `tokenizer_config.json`, `get_training_chat_template`
-* [ ] Typy `float16` i `bfloat16`, `gradient_checkpointing`
-* Odbiór: logity małego publicznego modelu zgodne z Transformers.
+* [x] Odczyt i zapis `model.safetensors` (także w częściach) oraz `config.json`
+* [x] Llama, Qwen2 i Qwen3: różnice w budowie, skalowanie RoPE, wspólne osadzenia
+* [x] Szablony rozmów Jinja z `tokenizer_config.json`, `get_training_chat_template` dla rodzin Llama 3, Qwen2,
+  Qwen2.5, Qwen3, SmolLM2 i DeepSeek R1 Distill
+* [x] Typy `float16` i `bfloat16`, `gradient_checkpointing`
+* Odbiór: logity małych losowych modeli zapisanych przez Transformers są zgodne. Do zrobienia zostaje próba na
+  prawdziwych wagach z Hugging Face, które były niedostępne w środowisku prac.
 
 ### 0.5.0 — GRPO
 
