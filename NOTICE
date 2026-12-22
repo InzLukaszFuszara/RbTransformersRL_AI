@@ -10,3 +10,8 @@ for RbTorch_AI. The files in lib/rbtransformersrl_ai/chat_templates are unchange
 of chat templates distributed with TRL. The model configuration, rotary embedding scaling
 and chat template rendering follow Transformers (https://github.com/huggingface/transformers),
 Copyright The HuggingFace Team, also licensed under the Apache License 2.0.
+
+The rules for finding and comparing answers in lib/rbtransformersrl_ai/math follow Math-Verify
+(https://github.com/huggingface/Math-Verify), Copyright The HuggingFace Team, licensed under the Apache
+License 2.0, and latex2sympy2_extended (https://github.com/huggingface/latex2sympy2_extended), licensed under
+the MIT License (LICENSES/latex2sympy-MIT.txt).

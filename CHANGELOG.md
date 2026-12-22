@@ -1,5 +1,14 @@
 # Dziennik zmian
 
+## 0.6.0
+
+* `RLOOTrainer` i `RLOOConfig`: przewaga nad pozostałymi odpowiedziami, kara KL w nagrodzie, `reward_clip_range`
+  i `normalize_advantages`. Generowanie i funkcje nagrody są wspólne z `GRPOTrainer`.
+* `KTOTrainer` i `KTOConfig`: pojedyncze oceny odpowiedzi, straty `kto` i `apo_zero_unpaired`, wagi ocen,
+  `precompute_ref_log_probs` i `sync_ref_model`.
+* `Rewards`: `accuracy_reward`, `reasoning_accuracy_reward` i `get_cosine_scaled_reward`. Wyniki w LaTeX porównuje
+  `MathAnswer`.
+
 ## 0.5.0
 
 * `GRPOTrainer` i `GRPOConfig`: 8 strat, kara KL, premia za entropię, wiele funkcji nagrody z wagami, modele nagrody,

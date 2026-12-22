@@ -27,14 +27,16 @@ Metrics/ModuleLength:
   Exclude:
     - test/**/*
 
-# Interpreter Jinja rozróżnia rodzaje węzłów i typy wartości w długich instrukcjach case.
+# Interpreter Jinja i porównywanie wzorów rozróżniają rodzaje węzłów i typy wartości w długich listach przypadków.
 Metrics/CyclomaticComplexity:
   Exclude:
     - lib/rbtransformersrl_ai/jinja/*.rb
+    - lib/rbtransformersrl_ai/math/*.rb
 
 Metrics/PerceivedComplexity:
   Exclude:
     - lib/rbtransformersrl_ai/jinja/*.rb
+    - lib/rbtransformersrl_ai/math/*.rb
 
 # Nazwa argumentu filtra join w Jinja.
 Naming/MethodParameterName:

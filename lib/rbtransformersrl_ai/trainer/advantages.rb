@@ -39,6 +39,7 @@ module RbTransformersRLAI
       Math.sqrt(values.sum { |value| (value - average)**2 } / (values.length - 1))
     end
 
+    # Ważona suma nagród każdej odpowiedzi, nil bez żadnej nagrody.
     def weighted(scores, weights)
       scores.map do |row|
         products = row.zip(weights).filter_map { |score, weight| score && (score * weight) }
@@ -58,6 +59,7 @@ module RbTransformersRLAI
       [advantages, deviations]
     end
 
+    # Wartości sprowadzone do średniej 0 i odchylenia 1 oraz to odchylenie powtórzone count razy.
     def standardized(rewards, count)
       average = mean(rewards)
       divisor = spread(rewards, count)
@@ -83,6 +85,6 @@ module RbTransformersRLAI
     def ratio(value, average, divisor)
       (value - average) / (divisor + EPSILON) if value && divisor
     end
-    private_class_method :weighted, :centered, :standardized, :normalize_columns, :spread, :ratio
+    private_class_method :centered, :normalize_columns, :ratio
   end
 end

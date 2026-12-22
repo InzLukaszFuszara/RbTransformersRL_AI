@@ -16,7 +16,7 @@ import torch
 import transformers
 import trl
 from trl import rewards
-from trl.trainer import grpo_trainer
+from trl.trainer import grpo_trainer, rloo_trainer
 from datasets import Dataset
 from tokenizers import Tokenizer, models, pre_tokenizers
 from transformers import GenerationConfig, LlamaConfig, LlamaForCausalLM, LlamaForSequenceClassification, PreTrainedTokenizerFast
@@ -130,6 +130,55 @@ def record_grpo(directory, tokenizer, policy, reference, watched):
     return result
 
 
+def record_rloo(directory, tokenizer, policy, reference, watched, batches):
+    twice = {"num_iterations": 2}
+    cases = {
+        "plain": {"beta": 0.0}, "kl": {}, "kl_strong": {"beta": 0.5, **twice}, "iterations": {"beta": 0.0, **twice},
+        "clipped": {"beta": 0.0, "epsilon": 0.05, "epsilon_high": 0.3, **twice},
+        "normalized": {"normalize_advantages": True, **twice}, "reward_clip": {"reward_clip_range": [1.5, 3.0]},
+        "weights": {"reward_weights": [0.3, 1.5]}, "truncated": {"mask_truncated_completions": True, **twice},
+        "temperature": {"temperature": 0.7, **twice}, "sync": {"sync_ref_model": True, "ref_model_sync_steps": 1},
+        "accumulated": {"per_device_train_batch_size": 3, "gradient_accumulation_steps": 2, **twice},
+    }
+    rloo_trainer.create_model_from_path = lambda *_, **__: reference()
+    results = {}
+    for name, extra in cases.items():
+        extra = {"warmup_steps": 0, **extra}
+        args = trl.RLOOConfig(**{**arguments(directory), "per_device_train_batch_size": 6, "num_generations": 3,
+                                 "max_completion_length": 7, "shuffle_dataset": False, "pad_to_multiple_of": None, **extra})
+        trainer = trl.RLOOTrainer(policy(), reward_funcs=[length_reward, remainder_reward], args=args,
+                                  train_dataset=Dataset.from_list([{"prompt": row["prompt"]} for row in PAIRS[:2]]),
+                                  processing_class=tokenizer)
+        generated = iter(batches)
+        trainer._generate_single_turn = lambda *_: next(generated)
+        results[name] = {"options": extra, **run(trainer, watched)}
+    return results
+
+
+def record_kto(directory, tokenizer, policy, reference, watched):
+    labelled = [{"prompt": row["prompt"], "completion": row[key], "label": key == "chosen"}
+                for row in PAIRS for key in ("chosen", "rejected")][:5]
+    cases = {
+        "kto": (labelled, {}), "beta": (labelled, {"beta": 0.7, "desirable_weight": 0.6, "undesirable_weight": 1.3}),
+        "apo": (labelled, {"loss_type": "apo_zero_unpaired", "beta": 0.5}), "pairs": (PAIRS, {"beta": 0.5}),
+        "precomputed": (labelled, {"precompute_ref_log_probs": True}), "truncated": (labelled, {"max_length": 6}),
+        "desirable": ([row for row in labelled if row["label"]], {}), "batches": (labelled, {"per_device_train_batch_size": 3}),
+        "sync": (labelled, {"sync_ref_model": True, "ref_model_sync_steps": 1}),
+        "accumulated": (labelled, {"per_device_train_batch_size": 3, "gradient_accumulation_steps": 2}),
+    }
+    # The gem shuffles with a different generator, so both sides train in the order of the rows.
+    shuffle, Dataset.shuffle = Dataset.shuffle, lambda dataset, **_: dataset
+    results = {}
+    for name, (rows, extra) in cases.items():
+        extra = {"warmup_steps": 0, **extra}
+        args = trl.KTOConfig(**{**arguments(directory), "pad_to_multiple_of": None, **extra})
+        trainer = trl.KTOTrainer(policy(), reference(), args=args, train_dataset=Dataset.from_list(rows),
+                                 processing_class=tokenizer)
+        results[name] = {"options": extra, "rows": rows, **run(trainer, watched)}
+    Dataset.shuffle = shuffle
+    return results
+
+
 def record_sampling():
     """Logits filtered by the original processors for a batch of two."""
     generator = torch.Generator().manual_seed(0)
@@ -216,6 +265,8 @@ def main():
             result["reward"][name] = {"options": extra, **run(trainer, "score.weight")}
 
         result["grpo"] = record_grpo(directory, tokenizer, policy, reference, layer)
+        result["rloo"] = record_rloo(directory, tokenizer, policy, reference, layer, result["grpo"]["completions"])
+        result["kto"] = record_kto(directory, tokenizer, policy, reference, layer)
 
     result["sampling"] = record_sampling()
     result["rewards"] = record_rewards()

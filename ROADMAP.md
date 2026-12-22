@@ -18,8 +18,8 @@ Kryteria odbioru każdej wersji:
 | 0.3.0 | `RewardTrainer` | gotowa |
 | 0.4.0 | Modele z Hugging Face | gotowa |
 | 0.5.0 | Generowanie partiami i `GRPOTrainer` | gotowa |
-| 0.6.0 | `RLOOTrainer` i `KTOTrainer` | następna |
-| 0.7.0 | LoRA | planowana |
+| 0.6.0 | `RLOOTrainer` i `KTOTrainer` | gotowa |
+| 0.7.0 | LoRA | następna |
 | 0.8.0 | `DistillationTrainer` i metody eksperymentalne | planowana |
 | 0.9.0 | Wiersz poleceń i narzędzia | planowana |
 | 1.0.0 | Audyt zgodności i stabilne API | planowana |
@@ -62,9 +62,9 @@ Kryteria odbioru każdej wersji:
 
 ### 0.6.0 — RLOO i KTO
 
-* [ ] `RLOOTrainer` na wspólnym generowaniu z 0.5.0
-* [ ] `KTOTrainer`: dane bez par, straty KTO i APO
-* [ ] `accuracy_reward` z porównywaniem wyrażeń matematycznych
+* [x] `RLOOTrainer` na wspólnym generowaniu z 0.5.0
+* [x] `KTOTrainer`: dane bez par, straty KTO i APO
+* [x] `accuracy_reward` z porównywaniem wyrażeń matematycznych, bez całek, sum, granic i pochodnych
 
 ### 0.7.0 — LoRA
 

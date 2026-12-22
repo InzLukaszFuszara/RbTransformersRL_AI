@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 module RbTransformersRLAI
-  # Miary odpowiedzi i nagród zapisywane przez GRPOTrainer.
-  module GRPOMetrics
+  # Miary odpowiedzi i nagród zapisywane przez RolloutTrainer.
+  module RolloutMetrics
     private
 
-    # Tabela ostatnich odpowiedzi dostępna jako GRPOTrainer#completions.
+    # Tabela ostatnich odpowiedzi dostępna jako RolloutTrainer#completions.
     def remember(rows, rollout, scores, result)
       rows.each_index.map do |index|
         { prompt: rows[index][:prompt], completion: rollout.completions[index],

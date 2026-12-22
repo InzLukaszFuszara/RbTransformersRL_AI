@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module RbTransformersRLAI
-  # Zamienia odpowiedzi na tensory i dzieli je na partie treningowe GRPOTrainer.
-  class GRPOBatches
+  # Zamienia odpowiedzi na tensory i dzieli je na partie treningowe.
+  class RolloutBatches
     # Tensory z jedną kolumną na token odpowiedzi.
     COMPLETION_TENSORS = %i[completion_ids completion_mask loss_mask old_logps sampling_logps ref_logps].freeze
     private_constant :COMPLETION_TENSORS
@@ -12,7 +12,7 @@ module RbTransformersRLAI
       @pad_token_id = pad_token_id
     end
 
-    # rollout: GRPORollout::Result, skipped: czy pominąć odpowiedź w stracie, osobno dla każdej odpowiedzi.
+    # rollout: Rollout::Result, skipped: czy pominąć odpowiedź w stracie, osobno dla każdej odpowiedzi.
     # num_items to liczba tokenów, na których model się uczy.
     def tensors(rollout, skipped)
       masks = rollout.completion_ids.zip(skipped).map { |ids, skip| [skip ? 0 : 1] * ids.length }

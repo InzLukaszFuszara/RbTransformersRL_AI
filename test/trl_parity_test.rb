@@ -12,7 +12,8 @@ class TrlParityTest < Minitest::Test
   # Nazwy miar dodawanych przez Trainer, których gem nie zapisuje albo zapisuje inaczej.
   SKIPPED = %i[step].freeze
   WATCHED = { sft: 'lm_head.weight', dpo: 'model.layers.0.self_attn.q_proj.weight', reward: 'score.weight',
-              grpo: 'model.layers.0.self_attn.q_proj.weight' }.freeze
+              grpo: 'model.layers.0.self_attn.q_proj.weight', rloo: 'model.layers.0.self_attn.q_proj.weight',
+              kto: 'model.layers.0.self_attn.q_proj.weight' }.freeze
   LENGTH_REWARD = ->(completion_ids:) { completion_ids.map { |ids| ids.length / 2.0 } }
   REMAINDER_REWARD = lambda do |completion_ids:|
     completion_ids.map(&:sum).map { |sum| (sum % 5).zero? ? nil : (sum % 7) / 3.0 }
@@ -56,13 +57,19 @@ class TrlParityTest < Minitest::Test
   end
 
   REFERENCE[:grpo][:cases].each do |name, expected|
-    define_method(:"test_grpo_#{name}") do
-      generated = REFERENCE[:grpo][:completions].each
-      trainer = GRPOTrainer.new(**common(policy, REFERENCE[:grpo][:prompts]), args: grpo_config(expected),
-                                                                              ref_model: grpo_reference(expected),
-                                                                              rollout_func: rollout(generated),
-                                                                              reward_funcs: grpo_rewards)
-      check(:grpo, expected, trainer)
+    define_method(:"test_grpo_#{name}") { check_rollouts(:grpo, GRPOTrainer, GRPOConfig, expected) }
+  end
+
+  REFERENCE[:rloo].each do |name, expected|
+    define_method(:"test_rloo_#{name}") { check_rollouts(:rloo, RLOOTrainer, RLOOConfig, expected) }
+  end
+
+  REFERENCE[:kto].each do |name, expected|
+    define_method(:"test_kto_#{name}") do
+      args = KTOConfig.new(shuffle_dataset: false, **options(expected))
+      trainer = nil
+      capture_io { trainer = KTOTrainer.new(**common(policy, expected[:rows]), ref_model: reference, args: args) }
+      check(:kto, expected, trainer)
     end
   end
 
@@ -133,17 +140,13 @@ class TrlParityTest < Minitest::Test
     { logging_steps: 1, max_steps: expected[:logs].length, learning_rate: 1e-2, warmup_steps: 1, **expected[:options] }
   end
 
-  def grpo_config(expected)
-    GRPOConfig.new(per_device_train_batch_size: 6, num_generations: 3, max_completion_length: 7,
-                   shuffle_dataset: false, **options(expected))
-  end
-
-  def grpo_reference(expected)
-    reference if expected[:options][:beta]
-  end
-
-  def grpo_rewards
-    { length_reward: LENGTH_REWARD, remainder_reward: REMAINDER_REWARD }
+  def check_rollouts(kind, trainer, config, expected)
+    args = config.new(per_device_train_batch_size: 6, num_generations: 3, max_completion_length: 7,
+                      shuffle_dataset: false, **options(expected))
+    options = { args: args, reward_funcs: { length_reward: LENGTH_REWARD, remainder_reward: REMAINDER_REWARD },
+                rollout_func: rollout(REFERENCE[:grpo][:completions].each) }
+    options[:ref_model] = reference unless args.beta.zero?
+    check(kind, expected, trainer.new(**common(policy, REFERENCE[:grpo][:prompts]), **options))
   end
 
   # Odtwarza odpowiedzi, na których trenował oryginał.

@@ -2,7 +2,7 @@
 
 module RbTransformersRLAI
   # Odpowiedzi modelu na partię promptów: generowanie albo wynik rollout_func.
-  class GRPORollout
+  class Rollout
     # Wiersze odpowiadają wierszom zbioru powtórzonym num_generations razy.
     # env_mask: 1 dla tokenów modelu, 0 dla tokenów wstawionych przez otoczenie (nil, gdy ich nie ma).
     # logprobs: logarytmy prawdopodobieństw z zewnętrznego generatora albo nil. extra: dodatkowe kolumny.

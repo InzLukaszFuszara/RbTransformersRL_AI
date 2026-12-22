@@ -1,11 +1,11 @@
 # RbTransformersRL_AI
 
 Gem `rbtransformersrl_ai` przenosi do Ruby trenery z biblioteki [TRL](https://github.com/huggingface/trl):
-dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO), uczenie przez wzmacnianie (GRPO) i modele
+dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO, KTO), uczenie przez wzmacnianie (GRPO, RLOO) i modele
 nagrody. Obliczenia wykonuje [RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch, bez Pythona.
 
-Wersja 0.5.0 obejmuje `SFTTrainer`, `DPOTrainer`, `GRPOTrainer` i `RewardTrainer` oraz modele Llama, Qwen2 i Qwen3
-w formacie Hugging Face. RLOO, KTO i LoRA są w planie: [ROADMAP.md](ROADMAP.md).
+Wersja 0.6.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer` i `RewardTrainer` oraz
+modele Llama, Qwen2 i Qwen3 w formacie Hugging Face. LoRA jest w planie: [ROADMAP.md](ROADMAP.md).
 
 ## Instalacja
 
@@ -80,7 +80,8 @@ Przykład: [examples/hugging_face_model.rb](examples/hugging_face_model.rb).
 |---|---|
 | `SFTTrainer` | `text`, `messages`, `conversations`, `prompt` i `completion` albo gotowe `input_ids` |
 | `DPOTrainer` | `chosen`, `rejected` i opcjonalnie `prompt` |
-| `GRPOTrainer` | `prompt` i dowolne kolumny dla funkcji nagrody |
+| `KTOTrainer` | `prompt`, `completion` i `label` (dobra czy zła odpowiedź) albo pary jak w DPO |
+| `GRPOTrainer`, `RLOOTrainer` | `prompt` i dowolne kolumny dla funkcji nagrody |
 | `RewardTrainer` | jak DPO, opcjonalnie `margin` |
 
 Tekst lub lista wiadomości `{ role:, content: }` działa w każdej kolumnie z treścią. Bez kolumny `prompt` trener DPO
@@ -113,6 +114,20 @@ Straty: `sigmoid`, `hinge`, `ipo`, `exo_pair`, `nca_pair`, `robust`, `bco_pair`,
 `apo_zero`, `apo_down`, `discopop`, `sft`, `sigmoid_norm`, `udpo`. Listę strat łączy się wagami `loss_weights`.
 Obsługiwane są też f-dywergencje, `ld_alpha` (LD-DPO), `use_weighting` (WPO), `precompute_ref_log_probs`
 i `sync_ref_model`. Bez `ref_model` odniesieniem jest kopia modelu z chwili utworzenia trenera.
+
+## KTO
+
+Do KTO wystarczą pojedyncze oceny odpowiedzi, bez par:
+
+```ruby
+oceny = [{ prompt: 'Niebo jest', completion: ' niebieskie.', label: true },
+         { prompt: 'Trawa jest', completion: ' czerwona.', label: false }]
+KTOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: oceny,
+               args: KTOConfig.new(per_device_train_batch_size: 2)).train
+```
+
+Straty `loss_type`: `kto` (wymaga co najmniej 2 wierszy w partii) i `apo_zero_unpaired`. Gdy dobrych i złych odpowiedzi
+jest nierówno, trener podpowiada wagi `desirable_weight` i `undesirable_weight`. Model odniesienia działa jak w DPO.
 
 ## GRPO
 
@@ -148,6 +163,35 @@ trainer.completions.first # prompt, odpowiedź, nagrody i przewaga z ostatniego 
 
 Przykład: [examples/grpo.rb](examples/grpo.rb).
 
+## RLOO
+
+`RLOOTrainer` ma te same argumenty, funkcje nagrody i `rollout_func` co `GRPOTrainer`, ale porównuje nagrodę odpowiedzi
+ze średnią pozostałych odpowiedzi na ten sam prompt. Kara za oddalanie się od modelu odniesienia (`beta`, domyślnie 0.05)
+zmniejsza nagrodę, a `reward_clip_range: [od, do]` i `normalize_advantages: true` ograniczają jej zakres.
+
+Przykład RLOO i KTO: [examples/rloo_kto.rb](examples/rloo_kto.rb).
+
+## Nagroda za poprawny wynik
+
+`Rewards.accuracy_reward` porównuje wynik z odpowiedzi z kolumną `solution`:
+
+```ruby
+Rewards.accuracy_reward(completions: ['Wynik: \boxed{\frac{1}{2}}', '\boxed{2}'], solution: ['0.5', '$x=3$']) # [1.0, 0.0]
+trainer = RLOOTrainer.new(
+  model: model, tokenizer: tokenizer, train_dataset: [{ prompt: 'Ile to 1/2 + 1/4? ', solution: '3/4' }],
+  reward_funcs: Rewards.method(:accuracy_reward), args: RLOOConfig.new(num_generations: 2, per_device_train_batch_size: 2)
+)
+```
+
+* Wynik musi stać w `\boxed{}` albo w LaTeX po słowie „answer”. Gdy `solution` nie zawiera wyniku, odpowiedź nie jest
+  oceniana.
+* Obsługiwane są liczby, ułamki, procenty, pierwiastki, potęgi, logarytmy, funkcje trygonometryczne, wyrażenia
+  ze zmiennymi, równania, nierówności, zbiory, przedziały i macierze.
+* Całki, sumy, granice i pochodne nie są liczone: zgadzają się tylko przy identycznym zapisie.
+* Wyrażenia ze zmiennymi są porównywane liczbowo w kilku punktach, a nie przez przekształcenia symboliczne.
+* `reasoning_accuracy_reward` ocenia tylko tekst po `</think>`, a `get_cosine_scaled_reward(max_len:)` uzależnia nagrodę
+  od długości odpowiedzi.
+
 ## Generowanie
 
 ```ruby
@@ -182,9 +226,9 @@ nie powtórzy treningu dokładnie.
 ## Własny model i tokenizer
 
 Model to moduł RbTorchAI z metodą `forward(input_ids, attention_mask:, position_ids:)` zwracającą logity
-`[partia, długość, słownik]`. GRPO wymaga też argumentu `logits_to_keep:`, a do generowania modułu
-`Models::Generation` z argumentem `cache:`. DPO bez `ref_model` wymaga jeszcze metody `config`
-i konstruktora `new(config)`.
+`[partia, długość, słownik]`. GRPO i RLOO wymagają też argumentu `logits_to_keep:`, a do generowania modułu
+`Models::Generation` z argumentem `cache:`. DPO, KTO i RLOO bez `ref_model` wymagają jeszcze metody
+`config` i konstruktora `new(config)`.
 
 Tokenizer dziedziczy po `Tokenization::Base`. Sam plik `tokenizer.json` wczytasz tak:
 
@@ -199,14 +243,16 @@ Tokenization::HuggingFaceTokenizer.from_file(
 
 [tools/trl_reference.py](tools/trl_reference.py) uruchamia oryginalny TRL 1.20.0 na małych losowych modelach i zapisuje
 wyniki. [Testy](test/trl_parity_test.rb) powtarzają te treningi w Ruby i porównują stratę, miary oraz wagi: 5 wariantów
-SFT, 22 DPO, 25 GRPO i 3 modelu nagrody. GRPO w obu bibliotekach trenuje na tych samych, podanych z góry
-odpowiedziach. [tools/hugging_face_reference.py](tools/hugging_face_reference.py) zapisuje małe
+SFT, 22 DPO, 10 KTO, 25 GRPO, 12 RLOO i 3 modelu nagrody. GRPO i RLOO w obu bibliotekach trenują na tych samych,
+podanych z góry odpowiedziach. [tools/hugging_face_reference.py](tools/hugging_face_reference.py) zapisuje małe
 losowe modele i teksty rozmów z Transformers 5.27.1, a testy porównują z nimi logity i szablony.
+[tools/math_reference.py](tools/math_reference.py) zapisuje oceny z math-verify, na którym opiera się `accuracy_reward`
+w TRL. Znane różnice ocen wymienia [test](test/math_answer_test.rb).
 
 * Sprawdzono tylko CPU i Linux x86_64. Opcja `device` istnieje, ale GPU nie testowano.
 * Wczytywania nie sprawdzono jeszcze na prawdziwych wagach z Hugging Face, tylko na losowych modelach zapisanych przez
   Transformers.
-* Losowe odpowiedzi w GRPO są inne niż w Pythonie dla tego samego `seed`. Zgodne są filtry próbkowania i generowanie
+* Losowe odpowiedzi w GRPO i RLOO są inne niż w Pythonie dla tego samego `seed`. Zgodne są filtry próbkowania i generowanie
   bez losowania. Opcje vLLM i środowiska OpenEnv nie są obsługiwane.
 * Kolejność losowania danych jest inna niż w Pythonie dla tego samego `seed`.
 
@@ -217,6 +263,7 @@ bundle exec rake          # RuboCop i testy
 bundle exec rake test
 python3 tools/trl_reference.py test/fixtures   # nowe wyniki odniesienia, wymaga pip install trl==1.20.0
 python3 tools/hugging_face_reference.py test/fixtures/hugging_face
+python3 tools/math_reference.py test/fixtures/math_answers.json   # wymaga też pip install math-verify==0.9.0
 ```
 
 ## Licencja

@@ -121,7 +121,7 @@ class GRPOTest < Minitest::Test
     subject = trainer(rows: [{ prompt: [{ role: 'user', content: 'Hej' }] }], reward_funcs: reward)
     subject.train
     assert_equal ['assistant'], seen.flatten.map { |message| message[:role] }.uniq
-    rollout = GRPORollout.new(subject, nil)
+    rollout = Rollout.new(subject, nil)
     assert_includes rollout.stop_ids, tokenizer.end_of_turn_token_id
     assert_equal '<|im_end|>', tokenizer.decode([tokenizer.end_of_turn_token_id], skip_special_tokens: false)
   end
