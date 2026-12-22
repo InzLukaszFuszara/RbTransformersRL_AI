@@ -1,0 +1,96 @@
+# Plan rozwoju
+
+Celem jest odpowiednik publicznego API [TRL](https://github.com/huggingface/trl) w Ruby, na tensorach RbTorch_AI.
+Punktem odniesienia jest TRL 1.20.0. Wersje powstają po kolei, a każda musi dać działający gem.
+
+Kryteria odbioru każdej wersji:
+
+* treningi odtworzone w Ruby zgadzają się z oryginalnym TRL (`tools/trl_reference.py`, `test/trl_parity_test.rb`);
+* testy jednostkowe i RuboCop bez błędów;
+* opis w README, wpis w CHANGELOG i działający przykład.
+
+## Wersje
+
+| Wersja | Zakres | Stan |
+|---|---|---|
+| 0.1.0 | Dane, tokenizacja, model przyczynowy, pętla treningowa, `SFTTrainer` | gotowa |
+| 0.2.0 | `DPOTrainer` | gotowa |
+| 0.3.0 | `RewardTrainer` | gotowa |
+| 0.4.0 | Modele z Hugging Face | następna |
+| 0.5.0 | Generowanie partiami i `GRPOTrainer` | planowana |
+| 0.6.0 | `RLOOTrainer` i `KTOTrainer` | planowana |
+| 0.7.0 | LoRA | planowana |
+| 0.8.0 | `DistillationTrainer` i metody eksperymentalne | planowana |
+| 0.9.0 | Wiersz poleceń i narzędzia | planowana |
+| 1.0.0 | Audyt zgodności i stabilne API | planowana |
+
+### 0.1.0 — podstawy i SFT
+
+* [x] `Dataset`, rozpoznawanie formatów, `extract_prompt`, `unpair_preference_dataset`, `pack_dataset`
+* [x] Tokenizer bajtowy, adapter gemu tokenizers, szablon ChatML z maską odpowiedzi asystenta
+* [x] Model o budowie Llama z maską dla wierszy spakowanych
+* [x] AdamW, harmonogramy, akumulacja gradientu, ewaluacja, punkty kontrolne, wywołania zwrotne
+* [x] SFT: strata NLL i DFT, `completion_only_loss`, `assistant_only_loss`, `packing`, `padding_free`
+
+### 0.2.0 — DPO
+
+* [x] 16 strat, `loss_weights`, f-dywergencje, `ld_alpha`, `use_weighting`
+* [x] `precompute_ref_log_probs`, `sync_ref_model`
+
+### 0.3.0 — model nagrody
+
+* [x] Klasyfikator sekwencji, `margin`, `center_rewards_coefficient`
+
+### 0.4.0 — modele z Hugging Face
+
+* [ ] Odczyt i zapis `model.safetensors` (także w częściach) oraz `config.json`
+* [ ] Llama, Qwen2 i Qwen3: różnice w budowie, skalowanie RoPE, wspólne osadzenia
+* [ ] Szablony rozmów Jinja z `tokenizer_config.json`, `get_training_chat_template`
+* [ ] Typy `float16` i `bfloat16`, `gradient_checkpointing`
+* Odbiór: logity małego publicznego modelu zgodne z Transformers.
+
+### 0.5.0 — GRPO
+
+* [ ] Generowanie partiami z pamięcią podręczną kluczy, `top_k`, `top_p`, `min_p`, kary za powtórzenia
+* [ ] Funkcje nagrody: `think_format_reward`, `get_soft_format_reward`, `get_repetition_penalty_reward` i własne bloki
+* [ ] `RepeatSampler`, normalizacja przewag, wiele funkcji nagrody z wagami
+* [ ] Straty `grpo`, `bnpo`, `dr_grpo`, `dapo`, `cispo`, `sapo`, `luspo`, `vespo`; kara KL i premia za entropię
+* Odbiór: strata dla zapisanych odpowiedzi zgodna z TRL, wzrost nagrody w zadaniu testowym.
+
+### 0.6.0 — RLOO i KTO
+
+* [ ] `RLOOTrainer` na wspólnym generowaniu z 0.5.0
+* [ ] `KTOTrainer`: dane bez par, straty KTO i APO
+* [ ] `accuracy_reward` z porównywaniem wyrażeń matematycznych
+
+### 0.7.0 — LoRA
+
+* [ ] Adaptery LoRA dla warstw liniowych: zapis zgodny z PEFT, scalanie, włączanie i wyłączanie
+* [ ] `peft_config` we wszystkich trenerach; w DPO model bez adaptera jako odniesienie
+
+### 0.8.0 — destylacja i metody eksperymentalne
+
+* [ ] `DistillationTrainer` i GKD
+* [ ] ORPO, CPO, Online DPO, `BEMACallback`, `MergeModelCallback`
+
+### 0.9.0 — narzędzia
+
+* [ ] Polecenie `rbtrl` z podpoleceniami `sft`, `dpo`, `reward`, `grpo`, `kto`, `rloo` i konfiguracją YAML
+* [ ] Karty modeli, `LogCompletionsCallback`, zapis dziennika do CSV i JSON Lines
+* [ ] Dane z Polars i Parquet przez `rbtorch_ai/polars`
+
+### 1.0.0 — stabilne API
+
+* [ ] Tabela wszystkich nazw publicznych TRL z odpowiednikiem w Ruby albo powodem braku
+* [ ] Testy na GPU i ARM64, pomiary szybkości i pamięci
+* [ ] Dokumentacja RDoc i tutoriale po polsku i angielsku
+
+## Poza planem do 1.0
+
+| Obszar TRL | Powód |
+|---|---|
+| vLLM, `AsyncGRPOTrainer`, OpenEnv | zależą od serwera i bibliotek Pythona; możliwy później klient HTTP |
+| DeepSpeed, FSDP, Accelerate, Triton | rozszerzenia Pythona i CUDA; trening działa w jednym procesie |
+| Modele obrazu i tekstu | wymagają procesorów obrazu z Transformers |
+| Kwantyzacja bitsandbytes | brak odpowiednika w LibTorch C++ |
+| Weave, Trackio, Comet | klienty Pythona; zapis dziennika zapewniają własne wywołania zwrotne |

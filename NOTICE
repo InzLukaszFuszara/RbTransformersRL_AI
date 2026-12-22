@@ -1,0 +1,9 @@
+RbTransformersRL_AI
+
+This gem is licensed under GPL-3.0-only (LICENSE).
+
+It is a Ruby port of parts of TRL (https://github.com/huggingface/trl) 1.20.0,
+Copyright 2020-2026 The HuggingFace Team, licensed under the Apache License 2.0
+(LICENSES/Apache-2.0.txt). The data formats, packing, collators, configuration
+defaults, losses and metrics follow the original Python code, rewritten in Ruby
+for RbTorch_AI.
