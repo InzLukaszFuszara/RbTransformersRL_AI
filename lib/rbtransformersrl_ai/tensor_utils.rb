@@ -52,7 +52,12 @@ module RbTransformersRLAI
 
     # Płaska tablica Ruby z wartościami tensora.
     def to_flat_a(tensor)
-      tensor.detach.contiguous.to_bytes(dtype: :float64).unpack('d*')
+      tensor.detach.to(device: 'cpu').contiguous.to_bytes(dtype: :float64).unpack('d*')
+    end
+
+    # Jak to_flat_a, ale z liczbami całkowitymi.
+    def to_flat_ids(tensor)
+      tensor.detach.to(device: 'cpu').contiguous.to_bytes(dtype: :int64).unpack('q*')
     end
 
     def padded_width(rows, multiple)

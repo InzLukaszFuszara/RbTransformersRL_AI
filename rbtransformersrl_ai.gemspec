@@ -7,11 +7,11 @@ Gem::Specification.new do |spec|
   spec.version = RbTransformersRLAI::VERSION
   spec.authors = ['RbTransformersRL_AI contributors']
   spec.licenses = ['GPL-3.0-only']
-  spec.summary = 'Post-training of language models in Ruby: SFT, DPO and reward modeling'
+  spec.summary = 'Post-training of language models in Ruby: SFT, DPO, GRPO and reward modeling'
   spec.description = <<~TEXT
     A Ruby port of the trainers of Hugging Face TRL on top of RbTorch_AI (LibTorch): supervised fine-tuning,
-    direct preference optimization with 16 loss types, and reward modeling of Llama, Qwen2 and Qwen3 models in the
-    Hugging Face format, checked against TRL #{RbTransformersRLAI::TRL_VERSION}.
+    direct preference optimization, reinforcement learning with GRPO, and reward modeling of Llama, Qwen2 and Qwen3
+    models in the Hugging Face format, checked against TRL #{RbTransformersRLAI::TRL_VERSION}.
 
     rbtorch_ai compiles a native extension during installation and needs LibTorch and a C++20 compiler.
   TEXT

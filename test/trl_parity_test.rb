@@ -11,7 +11,12 @@ class TrlParityTest < Minitest::Test
   REFERENCE = JSON.parse(File.read(File.join(FIXTURES, 'trl_reference.json')), symbolize_names: true)
   # Nazwy miar dodawanych przez Trainer, których gem nie zapisuje albo zapisuje inaczej.
   SKIPPED = %i[step].freeze
-  WATCHED = { sft: 'lm_head.weight', dpo: 'model.layers.0.self_attn.q_proj.weight', reward: 'score.weight' }.freeze
+  WATCHED = { sft: 'lm_head.weight', dpo: 'model.layers.0.self_attn.q_proj.weight', reward: 'score.weight',
+              grpo: 'model.layers.0.self_attn.q_proj.weight' }.freeze
+  LENGTH_REWARD = ->(completion_ids:) { completion_ids.map { |ids| ids.length / 2.0 } }
+  REMAINDER_REWARD = lambda do |completion_ids:|
+    completion_ids.map(&:sum).map { |sum| (sum % 5).zero? ? nil : (sum % 7) / 3.0 }
+  end
 
   def test_reference_version
     assert_equal TRL_VERSION, REFERENCE[:versions][:trl]
@@ -50,6 +55,50 @@ class TrlParityTest < Minitest::Test
     end
   end
 
+  REFERENCE[:grpo][:cases].each do |name, expected|
+    define_method(:"test_grpo_#{name}") do
+      generated = REFERENCE[:grpo][:completions].each
+      trainer = GRPOTrainer.new(**common(policy, REFERENCE[:grpo][:prompts]), args: grpo_config(expected),
+                                                                              ref_model: grpo_reference(expected),
+                                                                              rollout_func: rollout(generated),
+                                                                              reward_funcs: grpo_rewards)
+      check(:grpo, expected, trainer)
+    end
+  end
+
+  REFERENCE[:sampling][:cases].each_with_index do |expected, index|
+    define_method(:"test_sampling_filter_#{index}") do
+      sampling = Models::Sampling.new(**expected[:options])
+      logits, ids = REFERENCE[:sampling].values_at(:logits, :ids)
+      seen = ids.map { |row| logits.first.each_index.map { |token| row.include?(token) } }
+      filtered = sampling.filter(T.tensor(logits), T.tensor(seen))
+      expected[:logits].zip(nested(filtered)) do |wanted, actual|
+        assert_equal(wanted.map(&:nil?), actual.map { |value| value == -Float::INFINITY })
+        assert_values wanted.compact, actual.reject(&:infinite?)
+      end
+    end
+  end
+
+  def test_rewards
+    expected = REFERENCE[:rewards]
+    texts, completion_ids = expected.values_at(:texts, :ids)
+    messages = texts.map { |text| [{ role: 'assistant', content: text }] }
+    [texts, messages].each do |completions|
+      assert_equal expected[:think_format], Rewards.think_format_reward(completions: completions)
+    end
+    repetition = Rewards.get_repetition_penalty_reward(ngram_size: 2, max_penalty: -0.5)
+    overlong = Rewards.get_soft_overlong_punishment(max_completion_len: 10, soft_punish_cache: 4)
+    assert_values expected[:repetition], repetition.call(completion_ids: completion_ids)
+    assert_values expected[:overlong], overlong.call(completion_ids: completion_ids)
+  end
+
+  def test_greedy_generation
+    prompts, completions = REFERENCE[:greedy].values_at(:prompts, :completions)
+    assert_equal completions, policy.generate_batch(prompts, max_new_tokens: completions.first.length)
+    assert_equal REFERENCE[:greedy][:penalized],
+                 policy.generate(prompts.last, max_new_tokens: completions.first.length, repetition_penalty: 1.3)
+  end
+
   REFERENCE[:packing][:packed].each do |strategy, expected|
     define_method(:"test_packing_#{strategy}") do
       dataset = Dataset.new(REFERENCE[:packing][:rows])
@@ -82,6 +131,26 @@ class TrlParityTest < Minitest::Test
 
   def options(expected)
     { logging_steps: 1, max_steps: expected[:logs].length, learning_rate: 1e-2, warmup_steps: 1, **expected[:options] }
+  end
+
+  def grpo_config(expected)
+    GRPOConfig.new(per_device_train_batch_size: 6, num_generations: 3, max_completion_length: 7,
+                   shuffle_dataset: false, **options(expected))
+  end
+
+  def grpo_reference(expected)
+    reference if expected[:options][:beta]
+  end
+
+  def grpo_rewards
+    { length_reward: LENGTH_REWARD, remainder_reward: REMAINDER_REWARD }
+  end
+
+  # Odtwarza odpowiedzi, na których trenował oryginał.
+  def rollout(generated)
+    lambda do |prompts, trainer|
+      { prompt_ids: prompts.map { |prompt| trainer.tokenizer.encode(prompt).ids }, completion_ids: generated.next }
+    end
   end
 
   def common(model, rows)

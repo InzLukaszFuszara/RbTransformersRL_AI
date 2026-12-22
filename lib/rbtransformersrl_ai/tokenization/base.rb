@@ -8,7 +8,7 @@ module RbTransformersRLAI
 
     # Interfejs tokenizera. Podklasa definiuje
     # encode(text, add_special_tokens: true) -> Encoding, decode(ids) -> String,
-    # token_id(token) -> Integer lub nil i vocab_size.
+    # token_id(token) -> Integer lub nil, special_token_ids -> Array i vocab_size.
     class Base
       attr_reader :eos_token, :pad_token, :chat_template
 
@@ -24,6 +24,16 @@ module RbTransformersRLAI
 
       def pad_token_id
         fetch_id(pad_token)
+      end
+
+      # Token specjalny, którym szablon kończy wypowiedź asystenta, albo nil.
+      def end_of_turn_token_id
+        messages = [{ role: 'user', content: 'dummy' }, { role: 'assistant', content: 'dummy reply' }]
+        ending = apply_chat_template(messages).rpartition('dummy reply').last
+        last = encode(ending, add_special_tokens: false).ids.reverse_each.find do |id|
+          !decode([id], skip_special_tokens: false).strip.empty?
+        end
+        last if special_token_ids.include?(last)
       end
 
       # Tekst rozmowy zgodny z szablonem. Argumenty jak w ChatTemplates::JinjaTemplate#render; chat_template

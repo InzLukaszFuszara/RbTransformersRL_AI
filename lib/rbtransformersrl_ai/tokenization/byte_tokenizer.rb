@@ -23,6 +23,10 @@ module RbTransformersRLAI
         256 + special_tokens.size
       end
 
+      def special_token_ids
+        special_tokens.values
+      end
+
       def token_id(token)
         special_tokens[token]
       end

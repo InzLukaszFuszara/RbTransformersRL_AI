@@ -1,11 +1,11 @@
 # RbTransformersRL_AI
 
 Gem `rbtransformersrl_ai` przenosi do Ruby trenery z biblioteki [TRL](https://github.com/huggingface/trl):
-dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO) i modele nagrody. Obliczenia wykonuje
-[RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch, bez Pythona.
+dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO), uczenie przez wzmacnianie (GRPO) i modele
+nagrody. Obliczenia wykonuje [RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch, bez Pythona.
 
-Wersja 0.4.0 obejmuje `SFTTrainer`, `DPOTrainer` i `RewardTrainer` oraz modele Llama, Qwen2 i Qwen3 w formacie
-Hugging Face. GRPO, RLOO, KTO i LoRA są w planie: [ROADMAP.md](ROADMAP.md).
+Wersja 0.5.0 obejmuje `SFTTrainer`, `DPOTrainer`, `GRPOTrainer` i `RewardTrainer` oraz modele Llama, Qwen2 i Qwen3
+w formacie Hugging Face. RLOO, KTO i LoRA są w planie: [ROADMAP.md](ROADMAP.md).
 
 ## Instalacja
 
@@ -80,6 +80,7 @@ Przykład: [examples/hugging_face_model.rb](examples/hugging_face_model.rb).
 |---|---|
 | `SFTTrainer` | `text`, `messages`, `conversations`, `prompt` i `completion` albo gotowe `input_ids` |
 | `DPOTrainer` | `chosen`, `rejected` i opcjonalnie `prompt` |
+| `GRPOTrainer` | `prompt` i dowolne kolumny dla funkcji nagrody |
 | `RewardTrainer` | jak DPO, opcjonalnie `margin` |
 
 Tekst lub lista wiadomości `{ role:, content: }` działa w każdej kolumnie z treścią. Bez kolumny `prompt` trener DPO
@@ -113,6 +114,50 @@ Straty: `sigmoid`, `hinge`, `ipo`, `exo_pair`, `nca_pair`, `robust`, `bco_pair`,
 Obsługiwane są też f-dywergencje, `ld_alpha` (LD-DPO), `use_weighting` (WPO), `precompute_ref_log_probs`
 i `sync_ref_model`. Bez `ref_model` odniesieniem jest kopia modelu z chwili utworzenia trenera.
 
+## GRPO
+
+Model sam pisze odpowiedzi, a funkcja nagrody je ocenia. Uczy się z tego, które odpowiedzi na ten sam prompt wypadły
+lepiej od pozostałych.
+
+```ruby
+zgodnosc = ->(completions:, wynik:) { completions.zip(wynik).map { |tekst, liczba| tekst.include?(liczba) ? 1 : 0 } }
+trainer = GRPOTrainer.new(
+  model: model, tokenizer: tokenizer,
+  train_dataset: [{ prompt: '2+2=', wynik: '4' }, { prompt: '3+4=', wynik: '7' }],
+  reward_funcs: { zgodnosc: zgodnosc, powtorzenia: Rewards.get_repetition_penalty_reward },
+  args: GRPOConfig.new(num_generations: 4, per_device_train_batch_size: 8, max_completion_length: 32,
+                       reward_weights: [1.0, 0.2])
+)
+trainer.train
+trainer.completions.first # prompt, odpowiedź, nagrody i przewaga z ostatniego generowania
+```
+
+* Funkcja nagrody dostaje argumenty nazwane: `prompts`, `completions`, `completion_ids`, kolumny zbioru, `trainer`
+  i `log_metric`. Lambda wymienia tylko potrzebne. Zwraca liczbę na odpowiedź albo `nil`, gdy jej nie ocenia. W rozmowach
+  odpowiedź ma postać `[{ role: 'assistant', content: '...' }]`.
+* Funkcją nagrody może być też `Models::SequenceClassifier`.
+* `per_device_train_batch_size` liczy odpowiedzi, nie prompty. Zbiór musi mieć co najmniej
+  `generation_batch_size / num_generations` promptów, a niepełna grupa na końcu epoki jest pomijana.
+* Straty `loss_type`: `dapo` (domyślna, jak w TRL), `grpo`, `bnpo`, `dr_grpo`, `cispo`, `sapo`, `luspo`, `vespo`.
+* `beta` włącza karę za oddalanie się od modelu odniesienia, `num_iterations` powtarza trening na tych samych
+  odpowiedziach, a `entropy_coef` i `use_adaptive_entropy` nagradzają różnorodność.
+* `rollout_func: ->(prompts, trainer) { { prompt_ids:, completion_ids: } }` zastępuje generowanie, np. rozmową
+  z narzędziami. `env_mask` z zerami wyłącza z uczenia tokeny, których model nie napisał.
+* Po wznowieniu odpowiedzi są generowane od nowa, a waga z `use_adaptive_entropy` i model zmieniany przez
+  `sync_ref_model` zaczynają od wartości początkowych.
+
+Przykład: [examples/grpo.rb](examples/grpo.rb).
+
+## Generowanie
+
+```ruby
+prompts = ['Ala', 'Kot'].map { |text| tokenizer.encode(text).ids }
+model.generate_batch(prompts, max_new_tokens: 20, eos_token_id: tokenizer.eos_token_id,
+                              temperature: 0.8, top_p: 0.95, generator: RbTorchAI::Generator.new(1))
+```
+
+Bez `temperature` model zawsze wybiera najbardziej prawdopodobny token. Są też `top_k`, `min_p` i `repetition_penalty`.
+
 ## Model nagrody
 
 ```ruby
@@ -137,7 +182,9 @@ nie powtórzy treningu dokładnie.
 ## Własny model i tokenizer
 
 Model to moduł RbTorchAI z metodą `forward(input_ids, attention_mask:, position_ids:)` zwracającą logity
-`[partia, długość, słownik]`. DPO bez `ref_model` wymaga jeszcze metody `config` i konstruktora `new(config)`.
+`[partia, długość, słownik]`. GRPO wymaga też argumentu `logits_to_keep:`, a do generowania modułu
+`Models::Generation` z argumentem `cache:`. DPO bez `ref_model` wymaga jeszcze metody `config`
+i konstruktora `new(config)`.
 
 Tokenizer dziedziczy po `Tokenization::Base`. Sam plik `tokenizer.json` wczytasz tak:
 
@@ -152,13 +199,15 @@ Tokenization::HuggingFaceTokenizer.from_file(
 
 [tools/trl_reference.py](tools/trl_reference.py) uruchamia oryginalny TRL 1.20.0 na małych losowych modelach i zapisuje
 wyniki. [Testy](test/trl_parity_test.rb) powtarzają te treningi w Ruby i porównują stratę, miary oraz wagi: 5 wariantów
-SFT, 22 DPO i 3 modelu nagrody. [tools/hugging_face_reference.py](tools/hugging_face_reference.py) zapisuje małe losowe
-modele i teksty rozmów z Transformers 5.27.1, a testy porównują z nimi logity i szablony.
+SFT, 22 DPO, 25 GRPO i 3 modelu nagrody. GRPO w obu bibliotekach trenuje na tych samych, podanych z góry
+odpowiedziach. [tools/hugging_face_reference.py](tools/hugging_face_reference.py) zapisuje małe
+losowe modele i teksty rozmów z Transformers 5.27.1, a testy porównują z nimi logity i szablony.
 
 * Sprawdzono tylko CPU i Linux x86_64. Opcja `device` istnieje, ale GPU nie testowano.
 * Wczytywania nie sprawdzono jeszcze na prawdziwych wagach z Hugging Face, tylko na losowych modelach zapisanych przez
   Transformers.
-* `generate` przyjmuje jeden prompt i nie ma pamięci podręcznej, więc jest wolne dla długich tekstów.
+* Losowe odpowiedzi w GRPO są inne niż w Pythonie dla tego samego `seed`. Zgodne są filtry próbkowania i generowanie
+  bez losowania. Opcje vLLM i środowiska OpenEnv nie są obsługiwane.
 * Kolejność losowania danych jest inna niż w Pythonie dla tego samego `seed`.
 
 ## Rozwój

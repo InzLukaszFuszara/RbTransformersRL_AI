@@ -49,17 +49,22 @@ module RbTransformersRLAI
       end
 
       # rotary: para [cos, sin], mask: tensor logiczny (prawda oznacza widoczny token).
-      def forward(input, rotary, mask)
+      # cache: KeyValueCache::Layer przy generowaniu.
+      def forward(input, rotary, mask, cache = nil)
         batch, length, = input.sizes
         query = rotate(split(@query.forward(input), @config.num_attention_heads, @query_norm), rotary)
         key = rotate(split(@key.forward(input), @config.num_key_value_heads, @key_norm), rotary)
         value = split(@value.forward(input), @config.num_key_value_heads)
-        dropout = @dropout.is_training ? @config.attention_dropout : 0.0
-        attended = Torch.scaled_dot_product_attention(query, expand(key), expand(value), mask, dropout)
-        @output.forward(attended.transpose(1, 2).reshape([batch, length, -1]))
+        key, value = cache.update(key, value) if cache
+        @output.forward(attend(query, key, value, mask).transpose(1, 2).reshape([batch, length, -1]))
       end
 
       private
+
+      def attend(query, key, value, mask)
+        dropout = @dropout.is_training ? @config.attention_dropout : 0.0
+        Torch.scaled_dot_product_attention(query, expand(key), expand(value), mask, dropout)
+      end
 
       def register_projections(config)
         width = config.hidden_size
@@ -103,8 +108,8 @@ module RbTransformersRLAI
         @dropout = register_module('dropout', Torch::Nn::DropoutImpl.new(p: config.residual_dropout))
       end
 
-      def forward(input, rotary, mask)
-        hidden = input + @dropout.forward(@attention.forward(@input_norm.forward(input), rotary, mask))
+      def forward(input, rotary, mask, cache = nil)
+        hidden = input + @dropout.forward(@attention.forward(@input_norm.forward(input), rotary, mask, cache))
         hidden + @dropout.forward(@feed_forward.forward(@output_norm.forward(hidden)))
       end
     end
@@ -139,20 +144,22 @@ module RbTransformersRLAI
       # Czy w czasie treningu liczyć bloki ponownie w backward zamiast przechowywać ich wyniki?
       attr_accessor :gradient_checkpointing
 
-      def forward(input_ids, attention_mask: nil, position_ids: nil)
+      def forward(input_ids, attention_mask: nil, position_ids: nil, cache: nil)
         length = input_ids.size(1)
-        positions = position_ids || Torch.arange(length, device: input_ids.device).unsqueeze(0)
-        mask = AttentionMask.build(length, attention_mask: attention_mask, position_ids: position_ids,
+        past = cache&.length || 0
+        positions = position_ids || Torch.arange(past, past + length, device: input_ids.device).unsqueeze(0)
+        mask = AttentionMask.build(length, past: past, attention_mask: attention_mask, position_ids: position_ids,
                                            device: input_ids.device)
         hidden = @embedding.forward(input_ids)
         rotary = @rotary.forward(positions, hidden.scalar_type)
-        @norm.forward(@layers.reduce(hidden) { |state, layer| run(layer, state, rotary, mask) })
+        @layers.each_with_index { |layer, index| hidden = run(layer, hidden, rotary, mask, cache && cache[index]) }
+        @norm.forward(hidden)
       end
 
       private
 
-      def run(layer, hidden, rotary, mask)
-        return layer.forward(hidden, rotary, mask) \
+      def run(layer, hidden, rotary, mask, cache)
+        return layer.forward(hidden, rotary, mask, cache) \
           unless gradient_checkpointing && is_training && Torch::C10::GradMode.is_enabled
 
         GradientCheckpointing.run(layer, hidden, rotary, mask)

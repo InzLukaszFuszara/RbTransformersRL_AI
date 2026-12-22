@@ -190,12 +190,16 @@ module RbTransformersRLAI
       callbacks.each { |callback| callback.public_send(event, self, *arguments) }
     end
 
+    def evaluation_batches(dataset)
+      (0...dataset.size).each_slice(args.per_device_eval_batch_size)
+    end
+
     # Średnia strat partii ważona liczbą przykładów.
     def evaluation_loss(dataset)
       model.eval
       total = 0.0
       Torch::NoGradGuard.new do
-        (0...dataset.size).each_slice(args.per_device_eval_batch_size) do |indices|
+        evaluation_batches(dataset).each do |indices|
           total += compute_loss(batch(dataset, indices), nil).item * indices.length
         end
       end

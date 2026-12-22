@@ -1,5 +1,14 @@
 # Dziennik zmian
 
+## 0.5.0
+
+* `GRPOTrainer` i `GRPOConfig`: 8 strat, kara KL, premia za entropię, wiele funkcji nagrody z wagami, modele nagrody,
+  wielokrotny trening na tych samych odpowiedziach i własne generowanie (`rollout_func`).
+* `Rewards`: `think_format_reward`, `get_repetition_penalty_reward` i `get_soft_overlong_punishment`.
+* `generate_batch` z pamięcią podręczną kluczy oraz `top_k`, `top_p`, `min_p` i `repetition_penalty`, dostępnymi też
+  w `generate`.
+* `forward` modelu przyjmuje `logits_to_keep` i `cache`.
+
 ## 0.4.0
 
 * `from_pretrained` i `save_pretrained` w formacie Hugging Face: `config.json` i `model.safetensors`, także w częściach.

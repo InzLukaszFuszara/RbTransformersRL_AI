@@ -17,8 +17,8 @@ Kryteria odbioru każdej wersji:
 | 0.2.0 | `DPOTrainer` | gotowa |
 | 0.3.0 | `RewardTrainer` | gotowa |
 | 0.4.0 | Modele z Hugging Face | gotowa |
-| 0.5.0 | Generowanie partiami i `GRPOTrainer` | następna |
-| 0.6.0 | `RLOOTrainer` i `KTOTrainer` | planowana |
+| 0.5.0 | Generowanie partiami i `GRPOTrainer` | gotowa |
+| 0.6.0 | `RLOOTrainer` i `KTOTrainer` | następna |
 | 0.7.0 | LoRA | planowana |
 | 0.8.0 | `DistillationTrainer` i metody eksperymentalne | planowana |
 | 0.9.0 | Wiersz poleceń i narzędzia | planowana |
@@ -53,10 +53,11 @@ Kryteria odbioru każdej wersji:
 
 ### 0.5.0 — GRPO
 
-* [ ] Generowanie partiami z pamięcią podręczną kluczy, `top_k`, `top_p`, `min_p`, kary za powtórzenia
-* [ ] Funkcje nagrody: `think_format_reward`, `get_soft_format_reward`, `get_repetition_penalty_reward` i własne bloki
-* [ ] `RepeatSampler`, normalizacja przewag, wiele funkcji nagrody z wagami
-* [ ] Straty `grpo`, `bnpo`, `dr_grpo`, `dapo`, `cispo`, `sapo`, `luspo`, `vespo`; kara KL i premia za entropię
+* [x] Generowanie partiami z pamięcią podręczną kluczy, `top_k`, `top_p`, `min_p`, kary za powtórzenia
+* [x] Funkcje nagrody: `think_format_reward`, `get_soft_overlong_punishment`, `get_repetition_penalty_reward`, własne
+  bloki i modele nagrody
+* [x] Normalizacja przewag, wiele funkcji nagrody z wagami, `num_iterations`, `rollout_func`
+* [x] Straty `grpo`, `bnpo`, `dr_grpo`, `dapo`, `cispo`, `sapo`, `luspo`, `vespo`; kara KL i premia za entropię
 * Odbiór: strata dla zapisanych odpowiedzi zgodna z TRL, wzrost nagrody w zadaniu testowym.
 
 ### 0.6.0 — RLOO i KTO

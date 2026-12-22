@@ -51,4 +51,5 @@ jobs:
       - run: bundle exec rake test
       - run: bundle exec ruby -Ilib examples/sft_dpo_reward.rb
       - run: bundle exec ruby -Ilib examples/hugging_face_model.rb
+      - run: bundle exec ruby -Ilib examples/grpo.rb
       - run: gem build rbtransformersrl_ai.gemspec

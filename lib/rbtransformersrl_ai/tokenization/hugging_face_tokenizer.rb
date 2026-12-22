@@ -70,6 +70,10 @@ module RbTransformersRLAI
         @tokenizer.vocab_size
       end
 
+      def special_token_ids
+        @tokenizer.added_tokens_decoder.keys
+      end
+
       def token_id(token)
         @tokenizer.token_to_id(token)
       end
