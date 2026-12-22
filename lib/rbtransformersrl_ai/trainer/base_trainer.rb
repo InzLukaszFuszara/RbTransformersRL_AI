@@ -36,9 +36,9 @@ module RbTransformersRLAI
       reset_state
       @optimization = Optimization.new(model, args, total_steps)
       restore(resume_from_checkpoint) if resume_from_checkpoint
+      notify(:on_train_begin)
       losses = run_epochs
-      unlogged = global_step % args.logging_steps
-      log_training(losses.last(unlogged)) if unlogged.positive?
+      finish(losses)
       TrainOutput.new(global_step, losses.empty? ? 0.0 : losses.sum / losses.length)
     end
 
@@ -108,6 +108,13 @@ module RbTransformersRLAI
       batches.fdiv(args.gradient_accumulation_steps).ceil
     end
 
+    # Loguje kroki od ostatniego wpisu.
+    def finish(losses)
+      unlogged = global_step % args.logging_steps
+      log_training(losses.last(unlogged)) if unlogged.positive?
+      notify(:on_train_end)
+    end
+
     # Pomija kroki wykonane przed wznowieniem, zachowując kolejność danych.
     def run_epochs
       training_mode(true)
@@ -127,8 +134,11 @@ module RbTransformersRLAI
 
     # Partie epoki pogrupowane po gradient_accumulation_steps.
     def epoch_steps(epoch)
-      order = (0...train_dataset.size).to_a.shuffle(random: Random.new(args.seed + epoch))
-      order.each_slice(args.per_device_train_batch_size).each_slice(args.gradient_accumulation_steps).to_a
+      row_order(epoch).each_slice(args.per_device_train_batch_size).each_slice(args.gradient_accumulation_steps).to_a
+    end
+
+    def row_order(epoch)
+      (0...train_dataset.size).to_a.shuffle(random: Random.new(args.seed + epoch))
     end
 
     # Jeden krok optymalizatora. Zwraca stratę.

@@ -13,6 +13,12 @@ module RbTransformersRLAI
       end
     end
 
+    # Koniec sekwencji, tokeny z konfiguracji modelu i, w rozmowach, token kończący wypowiedź asystenta w szablonie.
+    def self.stop_ids(model, tokenizer, chat:)
+      declared = model.respond_to?(:config) ? Array(model.config.eos_token_id) : []
+      [tokenizer.eos_token_id, *declared, (tokenizer.end_of_turn_token_id if chat)].compact.uniq
+    end
+
     # Tokeny kończące odpowiedź.
     attr_reader :stop_ids
 
@@ -21,7 +27,7 @@ module RbTransformersRLAI
       @args = trainer.args
       @tokenizer = trainer.tokenizer
       @rollout_func = rollout_func
-      @stop_ids = find_stop_ids
+      @stop_ids = self.class.stop_ids(trainer.model, @tokenizer, chat: trainer.train_dataset[0][:prompt].is_a?(Array))
     end
 
     # rows: wiersze zbioru, seed: ziarno losowania tokenów.
@@ -39,13 +45,6 @@ module RbTransformersRLAI
     end
 
     private
-
-    # Koniec sekwencji, tokeny z konfiguracji modelu i token kończący wypowiedź asystenta w szablonie.
-    def find_stop_ids
-      declared = @trainer.model.respond_to?(:config) ? Array(@trainer.model.config.eos_token_id) : []
-      turn_end = @tokenizer.end_of_turn_token_id if @trainer.train_dataset[0][:prompt].is_a?(Array)
-      [@tokenizer.eos_token_id, *declared, turn_end].compact.uniq
-    end
 
     def external(prompts)
       output = @rollout_func.call(prompts, @trainer).transform_keys(&:to_sym)

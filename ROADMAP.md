@@ -20,8 +20,8 @@ Kryteria odbioru każdej wersji:
 | 0.5.0 | Generowanie partiami i `GRPOTrainer` | gotowa |
 | 0.6.0 | `RLOOTrainer` i `KTOTrainer` | gotowa |
 | 0.7.0 | LoRA | gotowa |
-| 0.8.0 | `DistillationTrainer` i metody eksperymentalne | następna |
-| 0.9.0 | Wiersz poleceń i narzędzia | planowana |
+| 0.8.0 | `DistillationTrainer` i metody eksperymentalne | gotowa |
+| 0.9.0 | Wiersz poleceń i narzędzia | następna |
 | 1.0.0 | Audyt zgodności i stabilne API | planowana |
 
 ### 0.1.0 — podstawy i SFT
@@ -73,8 +73,9 @@ Kryteria odbioru każdej wersji:
 
 ### 0.8.0 — destylacja i metody eksperymentalne
 
-* [ ] `DistillationTrainer` i GKD
-* [ ] ORPO, CPO, Online DPO, `BEMACallback`, `MergeModelCallback`
+* [x] `DistillationTrainer` z jednym nauczycielem i `GKDTrainer`
+* [x] ORPO, CPO (także SimPO i AlphaPO), Online DPO, `BEMACallback`
+* [x] `MergeModelCallback`: metody liniowa i slerp; TIES i DARE z mergekit pominięte
 
 ### 0.9.0 — narzędzia
 

@@ -1,5 +1,13 @@
 # Dziennik zmian
 
+## 0.8.0
+
+* `DistillationTrainer` i `GKDTrainer`: uczeń zbliża rozkład tokenów do nauczyciela na odpowiedziach własnych, nauczyciela
+  albo ze zbioru.
+* `ORPOTrainer`, `CPOTrainer` (straty `sigmoid`, `hinge`, `ipo`, `simpo`, `alphapo`) i `OnlineDPOTrainer`.
+* `BEMACallback`: średnia krocząca wag. `MergeModelCallback` i `Models.merge`: łączenie wag dwóch modeli.
+* Wywołania zwrotne mają zdarzenia `on_train_begin` i `on_train_end`.
+
 ## 0.7.0
 
 * LoRA: `LoraConfig`, `peft_config` we wszystkich trenerach oraz `add_adapter`, `load_adapter`, `save_adapter`,

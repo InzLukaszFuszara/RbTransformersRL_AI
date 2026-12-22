@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module RbTransformersRLAI
-  # Miary odpowiedzi i nagród zapisywane przez RolloutTrainer.
+  # Miary odpowiedzi i nagród zapisywane przez GenerativeTrainer i RolloutTrainer.
   module RolloutMetrics
     private
 

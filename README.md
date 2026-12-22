@@ -1,11 +1,13 @@
 # RbTransformersRL_AI
 
 Gem `rbtransformersrl_ai` przenosi do Ruby trenery z biblioteki [TRL](https://github.com/huggingface/trl):
-dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO, KTO), uczenie przez wzmacnianie (GRPO, RLOO) i modele
-nagrody. Obliczenia wykonuje [RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch, bez Pythona.
+dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO, KTO), uczenie przez wzmacnianie (GRPO, RLOO),
+destylację i modele nagrody. Obliczenia wykonuje [RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch,
+bez Pythona.
 
-Wersja 0.7.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer` i `RewardTrainer` oraz
-modele Llama, Qwen2 i Qwen3 w formacie Hugging Face, także z adapterami LoRA. Plan dalszych wersji:
+Wersja 0.8.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer`, `RewardTrainer`,
+`DistillationTrainer` i metody eksperymentalne (GKD, ORPO, CPO, Online DPO) oraz modele Llama, Qwen2 i Qwen3 w formacie
+Hugging Face, także z adapterami LoRA. Plan dalszych wersji:
 [ROADMAP.md](ROADMAP.md).
 
 ## Instalacja
@@ -84,6 +86,10 @@ Przykład: [examples/hugging_face_model.rb](examples/hugging_face_model.rb).
 | `KTOTrainer` | `prompt`, `completion` i `label` (dobra czy zła odpowiedź) albo pary jak w DPO |
 | `GRPOTrainer`, `RLOOTrainer` | `prompt` i dowolne kolumny dla funkcji nagrody |
 | `RewardTrainer` | jak DPO, opcjonalnie `margin` |
+| `DistillationTrainer` | `prompt` |
+| `GKDTrainer` | `prompt` i `completion` albo `messages` z odpowiedzią na końcu |
+| `ORPOTrainer`, `CPOTrainer` | jak DPO |
+| `OnlineDPOTrainer` | jak GRPO |
 
 Tekst lub lista wiadomości `{ role:, content: }` działa w każdej kolumnie z treścią. Bez kolumny `prompt` trener DPO
 wydziela wspólny początek obu odpowiedzi.
@@ -172,6 +178,39 @@ zmniejsza nagrodę, a `reward_clip_range: [od, do]` i `normalize_advantages: tru
 
 Przykład RLOO i KTO: [examples/rloo_kto.rb](examples/rloo_kto.rb).
 
+## Destylacja
+
+Mniejszy uczeń pisze odpowiedzi i zbliża rozkład swoich tokenów do rozkładu większego nauczyciela:
+
+```ruby
+trainer = DistillationTrainer.new(
+  model: maly, teacher_model: duzy, tokenizer: tokenizer, train_dataset: [{ prompt: 'Niebo jest' }],
+  args: DistillationConfig.new(beta: 0.5, max_completion_length: 64)
+)
+trainer.train
+```
+
+* `beta` wybiera miarę: 0 to dywergencja KL nauczyciela od ucznia, 1 (domyślnie) odwrotna, a wartości pośrednie łączą obie.
+* Oba modele muszą mieć ten sam słownik. Jest jeden nauczyciel, w tym samym procesie.
+* `GKDTrainer` uczy się na odpowiedziach ucznia w części partii (`lmbda`, domyślnie 0.5), a w pozostałych na odpowiedziach
+  ze zbioru albo, z `seq_kd: true`, nauczyciela.
+
+## Metody eksperymentalne
+
+W TRL należą do `trl.experimental`, więc ich ustawienia mogą się zmieniać między wersjami.
+
+* `ORPOTrainer` łączy dostrajanie z uczeniem z preferencji, bez modelu odniesienia.
+* `CPOTrainer` ma straty `sigmoid`, `hinge`, `ipo`, `simpo` (SimPO) i `alphapo`. `cpo_alpha` to waga zwykłej straty
+  dostrajania.
+* `OnlineDPOTrainer` pisze po dwie odpowiedzi na prompt i uczy się wybierać tę z wyższą nagrodą. Funkcje nagrody
+  i `rollout_func` działają jak w GRPO. `per_device_train_batch_size` liczy tu prompty.
+* `BEMACallback` uśrednia wagi w czasie treningu i zapisuje wynik w `output_dir/bema`.
+* `MergeModelCallback.new(target: model_bazowy, method: :slerp, weight: 0.3)` zapisuje połączenie obu modeli
+  w podkatalogu `merged` punktu kontrolnego. Metody to `linear` i `slerp`, bez pozostałych z mergekit. Oba wywołania
+  zwrotne nie działają z adapterem LoRA.
+
+Przykład: [examples/distillation.rb](examples/distillation.rb).
+
 ## Nagroda za poprawny wynik
 
 `Rewards.accuracy_reward` porównuje wynik z odpowiedzi z kolumną `solution`:
@@ -255,8 +294,9 @@ nie powtórzy treningu dokładnie.
 ## Własny model i tokenizer
 
 Model to moduł RbTorchAI z metodą `forward(input_ids, attention_mask:, position_ids:)` zwracającą logity
-`[partia, długość, słownik]`. GRPO i RLOO wymagają też argumentu `logits_to_keep:`, a do generowania modułu
-`Models::Generation` z argumentem `cache:`. DPO, KTO i RLOO bez `ref_model` wymagają jeszcze metody
+`[partia, długość, słownik]`. GRPO, RLOO, `DistillationTrainer` i Online DPO wymagają też argumentu `logits_to_keep:`,
+a do generowania modułu
+`Models::Generation` z argumentem `cache:`. DPO, KTO, RLOO i Online DPO bez `ref_model` wymagają jeszcze metody
 `config` i konstruktora `new(config)`, a LoRA modułu `Models::Adapters` i warstw utworzonych przez `Models.linear`.
 
 Tokenizer dziedziczy po `Tokenization::Base`. Sam plik `tokenizer.json` wczytasz tak:
@@ -279,6 +319,9 @@ losowe modele i teksty rozmów z Transformers 5.27.1, a testy porównują z nimi
 w TRL. Znane różnice ocen wymienia [test](test/math_answer_test.rb).
 [tools/lora_reference.py](tools/lora_reference.py) zapisuje 14 treningów LoRA z TRL i PEFT 0.22.0, a
 [test](test/lora_parity_test.rb) porównuje miary, adaptery i logity.
+[tools/experimental_reference.py](tools/experimental_reference.py) zapisuje 6 treningów `DistillationTrainer`, 4 GKD
+z odpowiedziami ze zbioru, 2 ORPO, 7 CPO, 4 Online DPO i 3 z `BEMACallback`
+([test](test/experimental_parity_test.rb)). `MergeModelCallback` nie był porównywany z mergekit.
 
 * Sprawdzono tylko CPU i Linux x86_64. Opcja `device` istnieje, ale GPU nie testowano.
 * Wczytywania nie sprawdzono jeszcze na prawdziwych wagach z Hugging Face, tylko na losowych modelach zapisanych przez
@@ -293,6 +336,7 @@ w TRL. Znane różnice ocen wymienia [test](test/math_answer_test.rb).
 bundle exec rake          # RuboCop i testy
 bundle exec rake test
 python3 tools/trl_reference.py test/fixtures   # nowe wyniki odniesienia, wymaga pip install trl==1.20.0
+python3 tools/experimental_reference.py test/fixtures
 python3 tools/hugging_face_reference.py test/fixtures/hugging_face
 python3 tools/lora_reference.py test/fixtures/lora   # wymaga też pip install peft==0.22.0
 python3 tools/math_reference.py test/fixtures/math_answers.json   # wymaga też pip install math-verify==0.9.0
