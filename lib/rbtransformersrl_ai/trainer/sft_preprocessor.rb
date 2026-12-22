@@ -11,12 +11,12 @@ module RbTransformersRLAI
     end
 
     # Zwraca zbiór z kolumnami input_ids i labels, a po pakowaniu bfd także seq_lengths.
-    def call(dataset)
+    def call(dataset, packing: @args.packing)
       return dataset if dataset.empty?
 
       dataset = dataset.transform { |row| tokenize(standardize(row)) } unless dataset.column?(:input_ids)
       dataset = dataset.transform { |row| build_labels(row) }
-      return pack(dataset) if @args.packing
+      return pack(dataset) if packing
 
       shuffle(@args.max_length ? truncate(dataset) : dataset)
     end

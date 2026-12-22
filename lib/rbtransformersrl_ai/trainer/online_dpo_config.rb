@@ -10,6 +10,7 @@ module RbTransformersRLAI
     option :max_completion_length, 64
     option :temperature, 0.9
     option :disable_dropout, true
+    # Liczba albo lista wartości kolejnych epok; po końcu listy zostaje ostatnia.
     option :beta, 0.1
     option :loss_type, :sigmoid
     option :reward_weights
@@ -25,7 +26,7 @@ module RbTransformersRLAI
       super
       @loss_type = loss_type.to_sym
       require_one_of(:loss_type, LOSS_TYPES)
-      require_positive(:beta)
+      raise ConfigurationError, 'beta must be positive' unless [*beta].any? && [*beta].all?(&:positive?)
     end
   end
 end

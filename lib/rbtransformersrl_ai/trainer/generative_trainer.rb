@@ -15,6 +15,7 @@ module RbTransformersRLAI
       super(args: args, **)
       @batches = RolloutBatches.new(args, tokenizer.pad_token_id)
       @rollout = Rollout.new(self, rollout_func)
+      callbacks << RolloutLogCallback.new(args.num_completions_to_print) if args.log_completions
     end
 
     private

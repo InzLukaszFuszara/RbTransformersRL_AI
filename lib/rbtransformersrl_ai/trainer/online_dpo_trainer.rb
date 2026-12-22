@@ -18,6 +18,13 @@ module RbTransformersRLAI
       prepare_reference(ref_model)
     end
 
+    # Współczynnik beta bieżącej epoki.
+    def beta
+      return args.beta unless args.beta.is_a?(Array)
+
+      args.beta[global_step / steps_per_epoch] || args.beta.last
+    end
+
     private
 
     def batch(dataset, indices)
@@ -81,20 +88,20 @@ module RbTransformersRLAI
     end
 
     def losses(margins)
-      return (margins - (1 / (2 * args.beta))).square if args.loss_type == :ipo
+      return (margins - (1 / (2 * beta))).square if args.loss_type == :ipo
 
-      Torch.log_sigmoid(margins * args.beta).neg
+      Torch.log_sigmoid(margins * beta).neg
     end
 
     def record_objective(changes, logps)
       divergence = changes.mean.item
-      metrics.add('objective/kl': divergence, 'objective/non_score_reward': -args.beta * divergence,
-                  'objective/rlhf_reward': @mean_reward - (args.beta * divergence),
-                  'objective/entropy': -logps.mean.item, beta: args.beta)
+      metrics.add('objective/kl': divergence, 'objective/non_score_reward': -beta * divergence,
+                  'objective/rlhf_reward': @mean_reward - (beta * divergence),
+                  'objective/entropy': -logps.mean.item, beta: beta)
     end
 
     def record_pairs(groups)
-      chosen, rejected = groups.map { |changes, _| changes.detach * args.beta }
+      chosen, rejected = groups.map { |changes, _| changes.detach * beta }
       means = { 'rewards/chosen': chosen, 'rewards/rejected': rejected, 'rewards/margins': chosen - rejected,
                 'rewards/accuracies': chosen.gt(rejected).to(dtype: :float32),
                 'logps/chosen': groups.first.last, 'logps/rejected': groups.last.last }

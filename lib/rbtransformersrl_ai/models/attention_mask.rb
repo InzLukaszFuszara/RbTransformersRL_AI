@@ -22,8 +22,8 @@ module RbTransformersRLAI
 
       # Token widzi zawsze siebie, aby softmax wiersza uzupełnienia nie dawał NaN.
       def visible(attention_mask, length, device)
-        total = attention_mask.size(1)
-        itself = Torch.eye(total, device: device).narrow(0, total - length, length).to(dtype: :bool)
+        past = Torch.zeros([length, attention_mask.size(1) - length], device: device)
+        itself = Torch.cat([past, Torch.eye(length, device: device)], 1).to(dtype: :bool)
         attention_mask.ne(0).unsqueeze(1).unsqueeze(1) | itself
       end
 

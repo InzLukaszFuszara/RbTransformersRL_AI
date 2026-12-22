@@ -91,6 +91,17 @@ class SftTest < Minitest::Test
     losses.each { |loss| assert_in_delta losses.first, loss, 1e-5 }
   end
 
+  def test_eval_packing
+    texts = Dataset.new([{ text: 'ala' }, { text: 'kot' }, { text: 'pies' }])
+    sizes = [nil, true, false].map do |eval_packing|
+      args = SFTConfig.new(packing: true, max_length: 32, eval_packing: eval_packing)
+      subject = SFTTrainer.new(model: tiny_model, tokenizer: tokenizer, train_dataset: texts, eval_dataset: texts,
+                               args: args)
+      [subject.train_dataset.size, subject.eval_dataset.size]
+    end
+    assert_equal [[1, 1], [1, 1], [1, 3]], sizes
+  end
+
   def test_learns_the_text
     model = tiny_model(hidden_size: 32)
     args = SFTConfig.new(max_steps: 60, learning_rate: 1e-2)

@@ -7,6 +7,12 @@ module RbTransformersRLAI
   module TensorUtils
     module_function
 
+    # Zwalnia pamięć nieużywanych już tensorów. Ruby nie widzi ich rozmiaru, więc bez tego sprzątałby za rzadko i pamięć
+    # rosłaby z każdym krokiem. Trwa około milisekundy.
+    def release_memory
+      GC.start(full_mark: false)
+    end
+
     # Łączy listy liczb różnej długości w tensor 2D uzupełniony wartością padding_value.
     #
     #   TensorUtils.pad([[1, 2, 3], [4, 5]]) # [[1, 2, 3], [4, 5, 0]]

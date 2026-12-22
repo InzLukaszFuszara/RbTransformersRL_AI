@@ -5,6 +5,20 @@ require_relative 'test_helper'
 class TrainerTest < Minitest::Test
   include TestSupport
 
+  def live_tensors = ObjectSpace.each_object(T::Tensor).count
+
+  # Ruby nie widzi rozmiaru tensorów, więc bez zwalniania pamięć rosłaby z każdym krokiem.
+  def test_tensors_do_not_pile_up
+    counts = []
+    counter = Class.new(Callback) { define_method(:on_step_end) { |_| counts << ObjectSpace.each_object(T::Tensor).count } }
+    SFTTrainer.new(model: tiny_model, tokenizer: tokenizer, train_dataset: [{ text: 'ala ma kota' }],
+                   callbacks: [counter.new], args: SFTConfig.new(max_steps: 40)).train
+    assert_operator counts.last, :<, counts[4] + 100
+    before = live_tensors
+    tiny_model.generate([5, 6, 7], max_new_tokens: 200)
+    assert_operator live_tensors, :<, before + 2000
+  end
+
   ROWS = %w[ala kot pies dom las].map { |text| { text: text } }.freeze
 
   class Recorder < RbTransformersRLAI::Callback

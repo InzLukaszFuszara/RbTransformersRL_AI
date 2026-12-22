@@ -122,4 +122,26 @@ module RbTransformersRLAI
       @file.append(rows)
     end
   end
+
+  # Zapisuje odpowiedzi, na których uczy się trener, razem z nagrodami. Włącza go opcja log_completions.
+  class RolloutLogCallback < Callback
+    # count: liczba wypisywanych odpowiedzi, nil oznacza wszystkie.
+    def initialize(count = nil, output: $stdout)
+      super()
+      @count = count
+      @output = output
+    end
+
+    def on_log(trainer, entry)
+      rows = trainer.completions
+      # Wpis ewaluacji nie ma nowych odpowiedzi treningu.
+      return if rows.nil? || entry.key?(:eval_loss)
+
+      JsonLines.new(File.join(trainer.args.output_dir, 'completions.jsonl'))
+               .append(rows.map { |row| { step: trainer.global_step, **row } })
+      rows.first(@count || rows.length).each do |row|
+        @output.puts("[#{trainer.global_step}] #{row.map { |name, value| "#{name}: #{value}" }.join(' | ')}")
+      end
+    end
+  end
 end

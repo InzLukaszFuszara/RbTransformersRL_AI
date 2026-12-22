@@ -12,6 +12,8 @@ module RbTransformersRLAI
     option :shuffle_dataset, false
     # Łączenie krótkich przykładów w wiersze o długości max_length.
     option :packing, false
+    # Czy pakować zbiór ewaluacji? Domyślnie tak jak treningowy.
+    option :eval_packing
     option :packing_strategy, :bfd
     # Skleja całą partię w jeden wiersz bez uzupełnienia.
     option :padding_free, false
@@ -34,7 +36,7 @@ module RbTransformersRLAI
       require_one_of(:truncation_mode, %i[keep_start keep_end])
       require_one_of(:packing_strategy, Packing::STRATEGIES)
       require_one_of(:loss_type, %i[nll dft])
-      raise ConfigurationError, 'packing requires max_length' if packing && max_length.nil?
+      raise ConfigurationError, 'packing requires max_length' if (packing || eval_packing) && max_length.nil?
     end
   end
 end

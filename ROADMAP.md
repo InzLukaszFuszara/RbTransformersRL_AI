@@ -22,7 +22,7 @@ Kryteria odbioru każdej wersji:
 | 0.7.0 | LoRA | gotowa |
 | 0.8.0 | `DistillationTrainer` i metody eksperymentalne | gotowa |
 | 0.9.0 | Wiersz poleceń i narzędzia | gotowa |
-| 1.0.0 | Audyt zgodności i stabilne API | następna |
+| 1.0.0 | Audyt zgodności i stabilne API | wersja próbna 1.0.0.rc1 |
 
 ### 0.1.0 — podstawy i SFT
 
@@ -86,9 +86,11 @@ Kryteria odbioru każdej wersji:
 
 ### 1.0.0 — stabilne API
 
-* [ ] Tabela wszystkich nazw publicznych TRL z odpowiednikiem w Ruby albo powodem braku
-* [ ] Testy na GPU i ARM64, pomiary szybkości i pamięci
-* [ ] Dokumentacja RDoc i tutoriale po polsku i angielsku
+* [x] [Tabela](docs/zgodnosc-z-trl.md) wszystkich nazw publicznych i opcji TRL z odpowiednikiem w Ruby albo powodem braku
+* [x] Pomiary szybkości i pamięci (`tools/benchmark.rb`, `tools/benchmark.py`)
+* [x] Dokumentacja RDoc (`rake rdoc`) i samouczek po [polsku](docs/samouczek.md) i [angielsku](docs/tutorial.md)
+* [ ] Testy na ARM64: zadanie jest w CI, czeka na pierwsze uruchomienie
+* [ ] Próba na GPU i na prawdziwych wagach z Hugging Face
 
 ## Poza planem do 1.0
 

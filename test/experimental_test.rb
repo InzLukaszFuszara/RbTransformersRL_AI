@@ -144,6 +144,29 @@ class ExperimentalTest < Minitest::Test
     assert_in_delta 0.0, subject.log_history.last[:'objective/scores']
   end
 
+  def test_online_dpo_beta_of_every_epoch
+    subject = trainer(:online_dpo, beta: [0.5, 0.2], num_train_epochs: 3)
+    subject.train
+    assert_equal([0.5, 0.5, 0.2, 0.2, 0.2, 0.2], subject.log_history.map { |entry| entry[:beta] })
+    assert_raises(ConfigurationError) { OnlineDPOConfig.new(beta: [0.1, 0]) }
+    assert_raises(ConfigurationError) { OnlineDPOConfig.new(beta: []) }
+  end
+
+  def test_log_completions
+    Dir.mktmpdir do |directory|
+      %i[online_dpo distillation].each_with_index do |kind, index|
+        path = File.join(directory, index.to_s)
+        output, = capture_io do
+          trainer(kind, max_steps: 2, log_completions: true, num_completions_to_print: 1, output_dir: path).train
+        end
+        assert_equal(%w[[1] [2]], output.lines.map { |line| line[/\A\[\d\]/] })
+        rows = File.readlines(File.join(path, 'completions.jsonl')).map { |line| JSON.parse(line) }
+        assert_equal((kind == :online_dpo ? [1] * 4 : [1] * 2) + (kind == :online_dpo ? [2] * 4 : [2] * 2),
+                     rows.map { |row| row['step'] })
+      end
+    end
+  end
+
   def test_config_errors
     [[DistillationConfig, { beta: 1.5 }], [GKDConfig, { lmbda: -0.1 }], [GKDConfig, { beta: 2 }],
      [CPOConfig, { loss_type: :nll }], [ORPOConfig, { beta: 0 }], [OnlineDPOConfig, { loss_type: :hinge }],

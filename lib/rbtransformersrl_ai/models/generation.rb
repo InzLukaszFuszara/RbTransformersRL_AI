@@ -114,6 +114,10 @@ module RbTransformersRLAI
     # Generowanie partiami dla modelu z metodą forward(input_ids, attention_mask:, position_ids:, cache:,
     # logits_to_keep:).
     module Generation
+      # Co tyle tokenów zwalnia pamięć wcześniejszych kopii kluczy i wartości.
+      RELEASE_STEPS = 16
+      private_constant :RELEASE_STEPS
+
       # Dopisuje tokeny do każdego promptu (tablice identyfikatorów, mogą mieć różne długości) i zwraca tablice nowych
       # identyfikatorów, każdą do pierwszego tokenu eos_token_id włącznie. eos_token_id: liczba, tablica albo nil.
       # Pozostałe argumenty jak w Sampling.new, z temperature: 0.
@@ -131,20 +135,24 @@ module RbTransformersRLAI
 
       private
 
-      def extend_prompts(prompts, sampling, count, stops)
+      def extend_prompts(prompts, sampling, count, stops, cache = KeyValueCache.new)
         ids, mask = left_padded(prompts)
         seen = seen_tokens(ids, mask)
-        cache = KeyValueCache.new
         generated = prompts.map { [] }
-        count.times do
+        count.times do |step|
           tokens = sampling.call(next_logits(ids, mask, cache), seen)
           break if append(generated, tokens, stops)
 
           ids = Torch.tensor(tokens, device: device).unsqueeze(1)
           mask = Torch.cat([mask, Torch.ones_like(ids)], 1)
           seen.scatter_(1, ids, true)
+          release_memory(step)
         end
         generated
+      end
+
+      def release_memory(step)
+        TensorUtils.release_memory if (step % RELEASE_STEPS).zero?
       end
 
       # Dopisuje tokeny do nieskończonych odpowiedzi. Zwraca prawdę, gdy wszystkie są skończone.

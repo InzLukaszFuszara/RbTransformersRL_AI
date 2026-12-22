@@ -7,6 +7,10 @@ module RbTransformersRLAI
     option :max_completion_length, 512
     option :shuffle_dataset, true
     option :chat_template_kwargs
+    # Przy każdym wpisie dziennika wypisuje ostatnie odpowiedzi i dopisuje je do completions.jsonl w output_dir.
+    option :log_completions, false
+    # Liczba wypisywanych odpowiedzi; domyślnie wszystkie.
+    option :num_completions_to_print
 
     option :temperature, 1.0
     option :top_p, 1.0
@@ -23,7 +27,7 @@ module RbTransformersRLAI
 
     def validate
       super
-      require_positive(:max_completion_length, :temperature)
+      require_positive(:max_completion_length, :temperature, :num_completions_to_print)
       Models::Sampling.new(**sampling)
     rescue ArgumentError => e
       raise ConfigurationError, e.message

@@ -159,7 +159,7 @@ module RbTransformersRLAI
       loss = compute_loss(inputs, items)
       loss /= accumulation unless items
       loss.backward
-      loss.item
+      loss.item.tap { TensorUtils.release_memory }
     end
 
     # Mianownik straty wspólny dla wszystkich partii kroku albo nil.
@@ -209,6 +209,7 @@ module RbTransformersRLAI
       Torch::NoGradGuard.new do
         evaluation_batches(dataset).each do |indices|
           total += compute_loss(batch(dataset, indices), nil).item * indices.length
+          TensorUtils.release_memory
         end
       end
       total / dataset.size

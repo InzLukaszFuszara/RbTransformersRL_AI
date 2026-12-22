@@ -3,7 +3,7 @@
 module RbTransformersRLAI
   # Ustawienia GKDTrainer. max_completion_length to w TRL max_new_tokens.
   class GKDConfig < GenerativeConfig
-    option :learning_rate, 5e-5
+    option :learning_rate, 2e-5
     option :max_length, 1024
     option :max_completion_length, 128
     option :disable_dropout, true

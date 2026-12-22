@@ -1,5 +1,15 @@
 # Dziennik zmian
 
+## 1.0.0.rc1
+
+* Poprawka: pamięć tensorów jest zwalniana po każdym kroku treningu i w czasie generowania. Wcześniej Ruby sprzątał ją
+  za rzadko i zużycie rosło z każdym krokiem.
+* Poprawka: domyślne `learning_rate` w `GKDConfig` to 2e-5, jak w TRL.
+* `DataUtils.apply_chat_template`, `maybe_apply_chat_template` i `maybe_unpair_preference_dataset`.
+* `eval_packing` w `SFTConfig`, `log_completions` i `num_completions_to_print` w trenerach z generowaniem, lista `beta`
+  dla kolejnych epok w `OnlineDPOConfig`.
+* Wykaz zgodności z TRL, samouczek po polsku i angielsku, `rake rdoc` i pomiary szybkości.
+
 ## 0.9.0
 
 * Polecenie `rbtrl`: trening SFT, DPO, KTO, GRPO, RLOO, modelu nagrody i destylacja z wiersza poleceń lub pliku YAML.

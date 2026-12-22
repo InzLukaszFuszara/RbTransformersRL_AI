@@ -5,10 +5,12 @@ dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO, KTO), uczenie przez w
 destylację i modele nagrody. Obliczenia wykonuje [RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch,
 bez Pythona.
 
-Wersja 0.9.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer`, `RewardTrainer`,
+Wersja 1.0.0.rc1 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer`, `RewardTrainer`,
 `DistillationTrainer` i metody eksperymentalne (GKD, ORPO, CPO, Online DPO) oraz modele Llama, Qwen2 i Qwen3 w formacie
-Hugging Face, także z adapterami LoRA. Trening można też uruchomić poleceniem `rbtrl`. Plan dalszych wersji:
-[ROADMAP.md](ROADMAP.md).
+Hugging Face, także z adapterami LoRA. Trening można też uruchomić poleceniem `rbtrl`.
+
+[Samouczek](docs/samouczek.md) ([English](docs/tutorial.md)) | [Zgodność z TRL](docs/zgodnosc-z-trl.md) |
+[Plan rozwoju](ROADMAP.md)
 
 ## Instalacja
 
@@ -357,6 +359,10 @@ w TRL. Znane różnice ocen wymienia [test](test/math_answer_test.rb).
 z odpowiedziami ze zbioru, 2 ORPO, 7 CPO, 4 Online DPO i 3 z `BEMACallback`
 ([test](test/experimental_parity_test.rb)). `MergeModelCallback` nie był porównywany z mergekit.
 
+Na 4 rdzeniach CPU krok SFT i DPO małego modelu trwa podobnie długo jak w TRL (różnice do 15% w obie strony), a zużycie
+pamięci jest podobne. Generowanie jest 1,2 do 2 razy wolniejsze, bo narzut Ruby na każdą operację liczy się najbardziej
+przy małych tensorach. Pomiary: [tools/benchmark.rb](tools/benchmark.rb) i [tools/benchmark.py](tools/benchmark.py).
+
 * Sprawdzono tylko CPU i Linux x86_64. Opcja `device` istnieje, ale GPU nie testowano.
 * Wczytywania nie sprawdzono jeszcze na prawdziwych wagach z Hugging Face, tylko na losowych modelach zapisanych przez
   Transformers.
@@ -369,8 +375,10 @@ z odpowiedziami ze zbioru, 2 ORPO, 7 CPO, 4 Online DPO i 3 z `BEMACallback`
 ```sh
 bundle exec rake          # RuboCop i testy
 bundle exec rake test
+bundle exec rake rdoc     # dokumentacja HTML w katalogu doc
 python3 tools/trl_reference.py test/fixtures   # nowe wyniki odniesienia, wymaga pip install trl==1.20.0
 python3 tools/experimental_reference.py test/fixtures
+python3 tools/api_reference.py test/fixtures
 python3 tools/hugging_face_reference.py test/fixtures/hugging_face
 python3 tools/lora_reference.py test/fixtures/lora   # wymaga też pip install peft==0.22.0
 python3 tools/math_reference.py test/fixtures/math_answers.json   # wymaga też pip install math-verify==0.9.0
