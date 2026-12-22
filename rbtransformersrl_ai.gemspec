@@ -1,0 +1,27 @@
+# frozen_string_literal: true
+
+require_relative 'lib/rbtransformersrl_ai/version'
+
+Gem::Specification.new do |spec|
+  spec.name = 'rbtransformersrl_ai'
+  spec.version = RbTransformersRLAI::VERSION
+  spec.authors = ['RbTransformersRL_AI contributors']
+  spec.licenses = ['GPL-3.0-only']
+  spec.summary = 'Post-training of language models in Ruby: SFT, DPO and reward modeling'
+  spec.description = <<~TEXT
+    A Ruby port of the trainers of Hugging Face TRL on top of RbTorch_AI (LibTorch): supervised fine-tuning,
+    direct preference optimization with 16 loss types, and reward modeling, checked against TRL #{RbTransformersRLAI::TRL_VERSION}.
+
+    rbtorch_ai compiles a native extension during installation and needs LibTorch and a C++20 compiler.
+  TEXT
+  spec.homepage = 'https://github.com/InzLukaszFuszara/RbTransformersRL_AI'
+  spec.required_ruby_version = '>= 3.3'
+  spec.files = Dir['lib/**/*.rb', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'LICENSES/*.txt']
+  spec.metadata = {
+    'source_code_uri' => spec.homepage,
+    'changelog_uri' => "#{spec.homepage}/blob/main/CHANGELOG.md",
+    'bug_tracker_uri' => "#{spec.homepage}/issues",
+    'rubygems_mfa_required' => 'true'
+  }
+  spec.add_dependency 'rbtorch_ai', '~> 2.11'
+end

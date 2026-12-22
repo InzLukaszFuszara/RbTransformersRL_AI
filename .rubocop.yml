@@ -1,0 +1,27 @@
+AllCops:
+  NewCops: enable
+  SuggestExtensions: false
+  TargetRubyVersion: 3.3
+  Exclude:
+    - vendor/**/*
+    - pkg/**/*
+
+# Testy to długie listy przypadków.
+Metrics/ClassLength:
+  Max: 160
+  Exclude:
+    - test/**/*
+
+Metrics/AbcSize:
+  Max: 22
+  Exclude:
+    - test/**/*
+
+Metrics/MethodLength:
+  Max: 12
+  Exclude:
+    - test/**/*
+
+Style/Documentation:
+  Exclude:
+    - test/**/*
