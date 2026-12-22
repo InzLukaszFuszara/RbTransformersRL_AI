@@ -14,6 +14,9 @@ module RbTransformersRLAI
 
     # Nowy model klasy type z ustawieniami, urządzeniem i typem wag modelu model.
     def build_like(model, type = model.class)
+      raise ConfigurationError, 'Merge the adapter before copying the model' \
+        if model.is_a?(Adapters) && model.adapters?
+
       parameter = model.parameters.first
       built = type.new(model.config)
       built.to(parameter.device)

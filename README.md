@@ -4,8 +4,9 @@ Gem `rbtransformersrl_ai` przenosi do Ruby trenery z biblioteki [TRL](https://gi
 dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO, KTO), uczenie przez wzmacnianie (GRPO, RLOO) i modele
 nagrody. Obliczenia wykonuje [RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch, bez Pythona.
 
-Wersja 0.6.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer` i `RewardTrainer` oraz
-modele Llama, Qwen2 i Qwen3 w formacie Hugging Face. LoRA jest w planie: [ROADMAP.md](ROADMAP.md).
+Wersja 0.7.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer` i `RewardTrainer` oraz
+modele Llama, Qwen2 i Qwen3 w formacie Hugging Face, także z adapterami LoRA. Plan dalszych wersji:
+[ROADMAP.md](ROADMAP.md).
 
 ## Instalacja
 
@@ -68,7 +69,7 @@ tokenizer.save_pretrained('wynik') # katalog wczytuje też Transformers
 * Kolumny `tools` i `chat_template_kwargs` zbioru trafiają do szablonu.
 * `gradient_checkpointing: true` w konfiguracji trenera zmniejsza zużycie pamięci kosztem czasu.
 * Trening w `:bfloat16` lub `:float16` trzyma w tym typie także wagi, bo LibTorch C++ nie udostępnia tu autocast.
-  Małe zmiany wag mogą ginąć w zaokrągleniach, więc do treningu lepszy jest `:float32`.
+  Małe zmiany wag mogą ginąć w zaokrągleniach, więc do treningu lepszy jest `:float32` albo LoRA.
 
 Przykład: [examples/hugging_face_model.rb](examples/hugging_face_model.rb).
 
@@ -192,6 +193,34 @@ trainer = RLOOTrainer.new(
 * `reasoning_accuracy_reward` ocenia tylko tekst po `</think>`, a `get_cosine_scaled_reward(max_len:)` uzależnia nagrodę
   od długości odpowiedzi.
 
+## LoRA
+
+Każdy trener przyjmuje `peft_config`. Uczy się wtedy tylko mały adapter, a wagi modelu się nie zmieniają:
+
+```ruby
+trainer = DPOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: pairs, args: DPOConfig.new,
+                         peft_config: LoraConfig.new(r: 16, lora_alpha: 32, target_modules: 'all-linear'))
+trainer.train
+model.save_adapter('adapter')                       # adapter_config.json i adapter_model.safetensors, jak w PEFT
+model.without_adapter { model.generate(prompt_ids) } # odpowiedź modelu sprzed treningu
+model.merge_adapter                                 # wpisuje adapter do wag; potem zwykłe save_pretrained
+```
+
+`model.load_adapter('adapter')` dołącza zapisany adapter, także z PEFT. Z `trainable: true` można go dalej uczyć: wtedy
+podaj trenerowi model bez `peft_config`.
+
+* Modelem odniesienia w DPO, KTO, GRPO i RLOO jest ten sam model bez nowego adaptera albo z kopią adaptera, który miał
+  wcześniej. Nie zajmuje więc dodatkowej pamięci na wagi. `sync_ref_model` nie działa z adapterem.
+* `target_modules` to nazwy warstw (domyślnie `q_proj` i `v_proj`), wyrażenie regularne albo `'all-linear'`. Są też
+  `exclude_modules`, `layers_to_transform`, `lora_dropout`, `use_rslora` i `modules_to_save` (tylko warstwy liniowe).
+* Do modelu nagrody podaj `task_type: 'SEQ_CLS'`, żeby uczyła się też jego głowica.
+* Przy wagach `:bfloat16` lub `:float16` adapter uczy się w `:float32`.
+* Dopóki model ma adapter, `save_pretrained` i punkty kontrolne zapisują tylko adapter. Wznowienie wymaga tego samego
+  modelu bazowego.
+* DoRA, kwantyzacja (QLoRA), wzorce rang i adaptery osadzeń nie są obsługiwane; plik z nimi zgłasza błąd.
+
+Przykład: [examples/lora.rb](examples/lora.rb).
+
 ## Generowanie
 
 ```ruby
@@ -228,7 +257,7 @@ nie powtórzy treningu dokładnie.
 Model to moduł RbTorchAI z metodą `forward(input_ids, attention_mask:, position_ids:)` zwracającą logity
 `[partia, długość, słownik]`. GRPO i RLOO wymagają też argumentu `logits_to_keep:`, a do generowania modułu
 `Models::Generation` z argumentem `cache:`. DPO, KTO i RLOO bez `ref_model` wymagają jeszcze metody
-`config` i konstruktora `new(config)`.
+`config` i konstruktora `new(config)`, a LoRA modułu `Models::Adapters` i warstw utworzonych przez `Models.linear`.
 
 Tokenizer dziedziczy po `Tokenization::Base`. Sam plik `tokenizer.json` wczytasz tak:
 
@@ -248,6 +277,8 @@ podanych z góry odpowiedziach. [tools/hugging_face_reference.py](tools/hugging_
 losowe modele i teksty rozmów z Transformers 5.27.1, a testy porównują z nimi logity i szablony.
 [tools/math_reference.py](tools/math_reference.py) zapisuje oceny z math-verify, na którym opiera się `accuracy_reward`
 w TRL. Znane różnice ocen wymienia [test](test/math_answer_test.rb).
+[tools/lora_reference.py](tools/lora_reference.py) zapisuje 14 treningów LoRA z TRL i PEFT 0.22.0, a
+[test](test/lora_parity_test.rb) porównuje miary, adaptery i logity.
 
 * Sprawdzono tylko CPU i Linux x86_64. Opcja `device` istnieje, ale GPU nie testowano.
 * Wczytywania nie sprawdzono jeszcze na prawdziwych wagach z Hugging Face, tylko na losowych modelach zapisanych przez
@@ -263,6 +294,7 @@ bundle exec rake          # RuboCop i testy
 bundle exec rake test
 python3 tools/trl_reference.py test/fixtures   # nowe wyniki odniesienia, wymaga pip install trl==1.20.0
 python3 tools/hugging_face_reference.py test/fixtures/hugging_face
+python3 tools/lora_reference.py test/fixtures/lora   # wymaga też pip install peft==0.22.0
 python3 tools/math_reference.py test/fixtures/math_answers.json   # wymaga też pip install math-verify==0.9.0
 ```
 

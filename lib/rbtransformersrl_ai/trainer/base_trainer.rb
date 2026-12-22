@@ -8,19 +8,22 @@ module RbTransformersRLAI
   # * compute_loss(inputs, num_items) — skalar straty; wpisuje miary do metrics.
   #
   # Model to moduł RbTorchAI z metodą forward(input_ids, attention_mask:, position_ids:) zwracającą logity.
+  # peft_config: LoraConfig, z którym uczy się tylko nowy adapter LoRA.
   class BaseTrainer
+    include ModelSetup
+
     # Wynik train.
     TrainOutput = Struct.new(:global_step, :training_loss)
 
     attr_reader :model, :args, :tokenizer, :train_dataset, :eval_dataset, :metrics, :log_history,
                 :global_step, :callbacks
 
-    def initialize(model:, args:, tokenizer:, train_dataset:, eval_dataset: nil, callbacks: []) # rubocop:disable Metrics/ParameterLists
+    def initialize(model:, args:, tokenizer:, train_dataset:, eval_dataset: nil, callbacks: [], # rubocop:disable Metrics/ParameterLists
+                   peft_config: nil)
       @args = args
       @tokenizer = tokenizer
       @model = model
-      model.to(args.device)
-      model.gradient_checkpointing_enable if args.gradient_checkpointing
+      prepare_model(peft_config)
       @train_dataset = prepared(train_dataset, 'train')
       @eval_dataset = prepared(eval_dataset, 'eval') if eval_dataset
       @callbacks = callbacks.dup
@@ -76,12 +79,6 @@ module RbTransformersRLAI
     end
 
     private
-
-    # Przy disable_dropout warstwy dropout pozostają w trybie eval także w czasie treningu.
-    def training_mode(enabled)
-      model.train(enabled)
-      model.modules.each { |layer| layer.eval if layer.class.name.include?('Dropout') } if args.disable_dropout
-    end
 
     def reset_state
       @global_step = 0

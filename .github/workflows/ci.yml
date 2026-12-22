@@ -53,4 +53,5 @@ jobs:
       - run: bundle exec ruby -Ilib examples/hugging_face_model.rb
       - run: bundle exec ruby -Ilib examples/grpo.rb
       - run: bundle exec ruby -Ilib examples/rloo_kto.rb
+      - run: bundle exec ruby -Ilib examples/lora.rb
       - run: gem build rbtransformersrl_ai.gemspec

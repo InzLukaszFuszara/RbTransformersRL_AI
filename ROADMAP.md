@@ -19,8 +19,8 @@ Kryteria odbioru każdej wersji:
 | 0.4.0 | Modele z Hugging Face | gotowa |
 | 0.5.0 | Generowanie partiami i `GRPOTrainer` | gotowa |
 | 0.6.0 | `RLOOTrainer` i `KTOTrainer` | gotowa |
-| 0.7.0 | LoRA | następna |
-| 0.8.0 | `DistillationTrainer` i metody eksperymentalne | planowana |
+| 0.7.0 | LoRA | gotowa |
+| 0.8.0 | `DistillationTrainer` i metody eksperymentalne | następna |
 | 0.9.0 | Wiersz poleceń i narzędzia | planowana |
 | 1.0.0 | Audyt zgodności i stabilne API | planowana |
 
@@ -68,8 +68,8 @@ Kryteria odbioru każdej wersji:
 
 ### 0.7.0 — LoRA
 
-* [ ] Adaptery LoRA dla warstw liniowych: zapis zgodny z PEFT, scalanie, włączanie i wyłączanie
-* [ ] `peft_config` we wszystkich trenerach; w DPO model bez adaptera jako odniesienie
+* [x] Adaptery LoRA dla warstw liniowych: zapis zgodny z PEFT, scalanie, włączanie i wyłączanie
+* [x] `peft_config` we wszystkich trenerach; w DPO model bez adaptera jako odniesienie
 
 ### 0.8.0 — destylacja i metody eksperymentalne
 

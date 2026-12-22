@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 module RbTransformersRLAI
-  # Zamrożony model odniesienia trenera. Bez podanego modelu jest nim kopia modelu z chwili utworzenia trenera.
+  # Zamrożony model odniesienia trenera. Bez podanego modelu jest nim kopia modelu z chwili utworzenia trenera,
+  # a przy LoRA ten sam model bez adaptera z peft_config lub z kopią adaptera, który model miał wcześniej.
   module ReferenceModel
+    REFERENCE_ADAPTER = 'ref'
+
     # nil, gdy trener nie potrzebuje modelu odniesienia.
     attr_reader :ref_model
 
@@ -10,13 +13,22 @@ module RbTransformersRLAI
 
     def prepare_reference(ref_model)
       raise ConfigurationError, 'model and ref_model must be different objects' if ref_model.equal?(model)
+      raise ConfigurationError, 'sync_ref_model cannot be used with an adapter' if args.sync_ref_model && adapters?
 
-      @ref_model = ref_model ? Models.freeze(ref_model) : Models.create_reference_model(model)
+      @ref_model = ref_model ? Models.freeze(ref_model) : default_reference
       @ref_model.to(args.device)
       return unless args.sync_ref_model
 
       callbacks << SyncRefModelCallback.new(@ref_model, alpha: args.ref_model_mixup_alpha,
                                                         steps: args.ref_model_sync_steps)
+    end
+
+    def default_reference
+      return Models.create_reference_model(model) unless adapters?
+      return Models::AdapterView.new(model, nil) if @new_adapter
+
+      model.copy_adapter(Models::Adapters::DEFAULT, REFERENCE_ADAPTER)
+      Models::AdapterView.new(model, REFERENCE_ADAPTER)
     end
   end
 

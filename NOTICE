@@ -15,3 +15,6 @@ The rules for finding and comparing answers in lib/rbtransformersrl_ai/math foll
 (https://github.com/huggingface/Math-Verify), Copyright The HuggingFace Team, licensed under the Apache
 License 2.0, and latex2sympy2_extended (https://github.com/huggingface/latex2sympy2_extended), licensed under
 the MIT License (LICENSES/latex2sympy-MIT.txt).
+
+The LoRA adapters and their file format follow PEFT (https://github.com/huggingface/peft), Copyright The HuggingFace
+Team, licensed under the Apache License 2.0.

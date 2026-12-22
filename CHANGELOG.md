@@ -1,5 +1,12 @@
 # Dziennik zmian
 
+## 0.7.0
+
+* LoRA: `LoraConfig`, `peft_config` we wszystkich trenerach oraz `add_adapter`, `load_adapter`, `save_adapter`,
+  `without_adapter` i `merge_adapter` w modelach. Pliki adapterów są zgodne z PEFT.
+* Z adapterem model odniesienia nie wymaga kopii wag, a punkty kontrolne zawierają tylko adapter.
+* Zmiana: warstwy liniowe modeli to `Models::Linear` zamiast `RbTorchAI::Nn::LinearImpl`. Nazwy i format wag są te same.
+
 ## 0.6.0
 
 * `RLOOTrainer` i `RLOOConfig`: przewaga nad pozostałymi odpowiedziami, kara KL w nagrodzie, `reward_clip_range`

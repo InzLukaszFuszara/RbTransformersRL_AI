@@ -165,10 +165,5 @@ module RbTransformersRLAI
         GradientCheckpointing.run(layer, hidden, rotary, mask)
       end
     end
-
-    # Warstwa liniowa.
-    def self.linear(input, output, bias: false)
-      Torch::Nn::LinearImpl.new(Torch::Nn::LinearOptions.new(input, output).bias(bias))
-    end
   end
 end

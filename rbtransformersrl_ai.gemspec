@@ -11,7 +11,8 @@ Gem::Specification.new do |spec|
   spec.description = <<~TEXT
     A Ruby port of the trainers of Hugging Face TRL on top of RbTorch_AI (LibTorch): supervised fine-tuning,
     preference optimization with DPO and KTO, reinforcement learning with GRPO and RLOO, and reward modeling of Llama,
-    Qwen2 and Qwen3 models in the Hugging Face format, checked against TRL #{RbTransformersRLAI::TRL_VERSION}.
+    Qwen2 and Qwen3 models in the Hugging Face format, with or without LoRA adapters,
+    checked against TRL #{RbTransformersRLAI::TRL_VERSION}.
 
     rbtorch_ai compiles a native extension during installation and needs LibTorch and a C++20 compiler.
   TEXT

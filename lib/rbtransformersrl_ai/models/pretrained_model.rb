@@ -6,6 +6,8 @@ module RbTransformersRLAI
   module Models
     # Zapis, odczyt i inicjalizacja modeli. Podklasa ma stałe HEAD (nazwa wag głowicy) i ARCHITECTURE.
     class PretrainedModel < Torch::Nn::Module
+      include Adapters
+
       CONFIG_FILE = 'config.json'
       # Wagi zapisane przez wersje gema do 0.3.0.
       LEGACY_WEIGHTS_FILE = 'model.pt'
@@ -36,8 +38,10 @@ module RbTransformersRLAI
       end
 
       # Zapisuje config.json i model.safetensors. Większe modele są dzielone na pliki po max_shard_size bajtów.
-      # Wcześniejsze pliki wag w katalogu są usuwane.
+      # Wcześniejsze pliki wag w katalogu są usuwane. Gdy model ma adapter, zapisuje tylko adapter (save_adapter).
       def save_pretrained(directory, max_shard_size: 5_000_000_000)
+        return save_adapter(directory) if adapters?
+
         WeightFiles.save(directory, Models.named(self), max_shard_size: max_shard_size)
         file = HuggingFaceConfig.dump(config, head: self.class::ARCHITECTURE, dtype: parameters.first.dtype)
         File.write(File.join(directory, CONFIG_FILE), JSON.pretty_generate(file))
