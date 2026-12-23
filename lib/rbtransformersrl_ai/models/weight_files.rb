@@ -42,7 +42,7 @@ module RbTransformersRLAI
         index = File.join(directory, INDEX)
         raise ArgumentError, "No #{SINGLE} or #{INDEX} in #{directory}" unless File.file?(index)
 
-        JSON.parse(File.read(index)).fetch('weight_map').values.uniq.map do |name|
+        JSON.parse(File.read(index, encoding: 'UTF-8')).fetch('weight_map').values.uniq.map do |name|
           raise Safetensors::FormatError, "Wrong file name #{name.inspect} in #{index}" if File.basename(name) != name
 
           File.join(directory, name)

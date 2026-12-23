@@ -1,0 +1,92 @@
+id: saving-loading
+level: basic
+title: { pl: Zapis i wczytanie modelu, en: Saving and loading a model }
+summary:
+  pl: Zapisz wytrenowany model, wczytaj go w nowym programie i sprawdź, że odpowiada tak samo.
+  en: Save a trained model, load it in a new program and check that it answers the same.
+steps:
+  - title: { pl: Wytrenuj model, en: Train a model }
+    text:
+      pl: Potrzebujemy modelu, którego odpowiedź znamy.
+      en: We need a model whose answer we know.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      config = Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                             num_hidden_layers: 1, num_attention_heads: 2)
+      model = Models::CausalLM.new(config)
+      trainer = SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: [{ text: 'Tea is hot, ice is cold.' }],
+                               args: SFTConfig.new(max_steps: 80, learning_rate: 1e-2))
+      trainer.train
+      puts trainer.complete(['Tea'], max_new_tokens: 30)
+    output: |2
+       is hot, ice is cold.
+  - title: { pl: Zapisz go, en: Save it }
+    text:
+      pl: |
+        `save_model` tworzy katalog z wagami `model.safetensors`, budową modelu `config.json` i kartą modelu `README.md`,
+        która opisuje, jak powstał. To format Hugging Face, więc wagi wczyta też Python.
+      en: |
+        `save_model` creates a directory with the weights in `model.safetensors`, the architecture in `config.json` and a model card in
+        `README.md` that describes how the model was made. This is the Hugging Face format, so Python can load the weights too.
+    code: |
+      trainer.save_model('tea-model')
+      puts Dir.children('tea-model').sort
+      puts File.read('tea-model/README.md').include?('SFT')
+    output: |
+      README.md
+      config.json
+      model.safetensors
+      true
+  - title: { pl: Wczytaj go, en: Load it }
+    text:
+      pl: |
+        `from_pretrained` odtwarza model z katalogu. Zwykle robisz to w innym programie. Do pytania wczytanego modelu bez trenera
+        służy `generate`.
+      en: |
+        `from_pretrained` rebuilds the model from the directory. You usually do this in another program. To ask the loaded model without
+        a trainer, use `generate`.
+    code: |
+      File.write('ask.rb', <<~'RUBY')
+        require 'rbtransformersrl_ai'
+        include RbTransformersRLAI
+
+        tokenizer = Tokenization::ByteTokenizer.new
+        model = Models::CausalLM.from_pretrained('tea-model')
+        ids = model.generate(tokenizer.encode(ARGV.first).ids, max_new_tokens: 30, eos_token_id: tokenizer.eos_token_id)
+        puts tokenizer.decode(ids)
+      RUBY
+      $stdout.flush
+      system(RbConfig.ruby, 'ask.rb', 'Tea is')
+    output: |2
+       hot, ice is cold.
+  - title: { pl: Ucz dalej, en: Keep training }
+    text:
+      pl: |
+        Wczytany model jest zwykłym modelem: możesz go dalej uczyć. Kilkadziesiąt kroków na nowym zdaniu zmienia jego odpowiedź.
+        Pierwotny katalog zostaje bez zmian, dopóki do niego nie zapiszesz.
+      en: |
+        A loaded model is an ordinary model: you can keep training it. A few dozen steps on a new sentence change its answer. The original
+        directory stays the same until you save to it.
+    code: |
+      loaded = Models::CausalLM.from_pretrained('tea-model')
+      second = SFTTrainer.new(model: loaded, tokenizer: tokenizer, train_dataset: [{ text: 'Tea is green.' }],
+                              args: SFTConfig.new(max_steps: 60, learning_rate: 5e-3))
+      second.train
+      puts second.complete(['Tea'], max_new_tokens: 30)
+      puts trainer.complete(['Tea'], max_new_tokens: 30)
+    output: |2
+       is green.
+       is hot, ice is cold.
+exercise:
+  text:
+    pl: Policz, ile bajtów na parametr zajmuje plik z wagami. Zaokrąglij wynik.
+    en: Compute how many bytes per parameter the weights file takes. Round the result.
+  code: |
+    bytes = File.size('tea-model/model.safetensors')
+    puts bytes.fdiv(model.num_parameters).round
+  output: |
+    4

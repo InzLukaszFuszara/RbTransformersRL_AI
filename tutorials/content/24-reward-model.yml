@@ -1,0 +1,112 @@
+id: reward-model
+level: intermediate
+title: { pl: Model nagrody, en: A reward model }
+summary:
+  pl: Naucz model oceniać odpowiedzi na podstawie par, a potem wybieraj nim najlepszą z wielu.
+  en: Teach a model to grade answers from pairs, and then use it to pick the best of many.
+steps:
+  - title: { pl: "Ocena, której nie da się zaprogramować", en: A grade you cannot program }
+    text:
+      pl: |
+        Uprzejmości nie zmierzysz prostą funkcją, ale ludzie potrafią wskazać lepszą z dwóch odpowiedzi. Model nagrody uczy się z takich par
+        i potem ocenia nowe teksty jedną liczbą.
+      en: |
+        You cannot measure politeness with a simple function, but people can point out the better of two answers. A reward model learns from such pairs
+        and then grades new texts with a single number.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      requests = ['Close the door', 'Send the report', 'Call me', 'Open the box', 'Bring water', 'Wait here', 'Read this', 'Buy bread']
+      pairs = Dataset.new(requests.map { |text| { chosen: "Please #{text.downcase}.", rejected: "#{text} now!" } })
+      parts = pairs.train_test_split(test_size: 2)
+      puts parts[:train].size
+      puts parts[:test].size
+    output: |
+      6
+      2
+  - title: { pl: Zbuduj klasyfikator, en: Build the classifier }
+    text:
+      pl: |
+        `SequenceClassifier` to model językowy, którego głowica zwraca jedną liczbę zamiast ocen tokenów. `from_causal_lm` przejmuje wagi
+        z modelu językowego, więc nie zaczyna od zera.
+      en: |
+        A `SequenceClassifier` is a language model whose head returns one number instead of token scores. `from_causal_lm` takes over the weights of a
+        language model, so it does not start from scratch.
+    code: |
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      language_model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                      num_hidden_layers: 1, num_attention_heads: 2)
+      )
+      SFTTrainer.new(model: language_model, tokenizer: tokenizer,
+                     train_dataset: parts[:train].flat_map { |row| row.values.map { |text| { text: text } } },
+                     args: SFTConfig.new(max_steps: 60, learning_rate: 1e-2)).train
+      rewarder = Models::SequenceClassifier.from_causal_lm(language_model)
+      p rewarder.forward(RbTorchAI.tensor([tokenizer.encode('Please wait.').ids])).sizes
+    output: |
+      [1]
+  - title: { pl: Ucz na parach, en: Train on pairs }
+    text:
+      pl: |
+        `accuracy` to udział par, w których lepsza odpowiedź dostała więcej. Najważniejszy jest wynik na parach odłożonych do testu.
+        `center_rewards_coefficient` trzyma oceny blisko zera.
+      en: |
+        `accuracy` is the share of pairs in which the better answer got more. What matters most is the result on the pairs set aside for testing.
+        `center_rewards_coefficient` keeps the grades close to zero.
+    code: |
+      trainer = RewardTrainer.new(
+        model: rewarder, tokenizer: tokenizer, train_dataset: parts[:train], eval_dataset: parts[:test],
+        args: RewardConfig.new(max_steps: 60, learning_rate: 3e-3, center_rewards_coefficient: 0.01)
+      )
+      trainer.train
+      puts trainer.log_history.last[:accuracy]
+      puts trainer.evaluate[:eval_accuracy]
+    output: |
+      1.0
+      1.0
+  - title: { pl: Oceniaj nowe teksty, en: Grade new texts }
+    text:
+      pl: |
+        Oceny mają sens tylko w porównaniu ze sobą: sama liczba nic nie znaczy. Krótsze teksty dopełniamy, a maska mówi modelowi, gdzie
+        się kończą.
+      en: |
+        The grades make sense only when compared with each other: a single number means nothing. We pad the shorter texts, and the mask tells the model
+        where they end.
+    code: |
+      grade = lambda do |texts|
+        rows = texts.map { |text| tokenizer.encode("#{text}#{tokenizer.eos_token}").ids }
+        ids = TensorUtils.pad(rows, padding_value: tokenizer.pad_token_id)
+        mask = TensorUtils.pad(rows.map { |row| [1] * row.length })
+        RbTorchAI::NoGradGuard.new { TensorUtils.to_flat_a(rewarder.forward(ids, attention_mask: mask)) }
+      end
+      polite, rude = grade.call(['Please sit down.', 'Sit down now!'])
+      puts polite > rude
+    output: |
+      true
+  - title: { pl: Najlepsza z wielu, en: The best of many }
+    text:
+      pl: |
+        Najprostsze użycie: wylosuj kilka odpowiedzi i zwróć tę z najwyższą oceną. Nie wymaga to dalszego treningu. Model nagrody można też
+        podać trenerowi GRPO w `reward_funcs`, co pokazuje jeden z tutoriali eksperckich.
+      en: |
+        The simplest use: draw several answers and return the one with the highest grade. This needs no further training. You can also give the
+        reward model to the GRPO trainer in `reward_funcs`, as one of the expert tutorials shows.
+    code: |
+      options = ['Give me tea now!', 'Please give me tea.', 'Tea now!']
+      puts options.zip(grade.call(options)).max_by(&:last).first
+    output: |
+      Please give me tea.
+exercise:
+  text:
+    pl: Zapisz model nagrody, wczytaj go i sprawdź, że daje tę samą ocenę.
+    en: Save the reward model, load it and check that it gives the same grade.
+  code: |
+    trainer.save_model('polite-reward')
+    loaded = Models::SequenceClassifier.from_pretrained('polite-reward')
+    ids = RbTorchAI.tensor([tokenizer.encode('Please help.').ids])
+    difference = loaded.forward(ids).item - rewarder.forward(ids).item
+    puts difference.abs < 1e-5
+  output: |
+    true

@@ -1,0 +1,107 @@
+id: first-dpo
+level: basic
+title: { pl: Pierwsze uczenie z preferencji, en: Your first preference training }
+summary:
+  pl: Pokaż modelowi lepsze i gorsze odpowiedzi i zmień jego upodobania metodą DPO.
+  en: Show the model better and worse answers and change its taste with DPO.
+steps:
+  - title: { pl: "Model, który nie ma zdania", en: A model without an opinion }
+    text:
+      pl: |
+        Zaczynamy od modelu, który zna obie odpowiedzi na każde pytanie. `score` liczy, jak prawdopodobna jest odpowiedź: im bliżej
+        zera, tym bardziej. Różnica między odpowiedziami jest na razie mała.
+      en: |
+        We start with a model that knows both answers to each question. `score` computes how likely an answer is: the closer to zero, the more
+        likely. For now the difference between the answers is small.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(1)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 64, num_hidden_layers: 2)
+      )
+      texts = ['Bye: see you!', 'Bye: go away!', 'Hi: welcome!', 'Hi: what now?']
+      SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: texts.map { |text| { text: text } },
+                     args: SFTConfig.new(max_steps: 100, learning_rate: 1e-2)).train
+
+      score = lambda do |prompt, answer|
+        start = tokenizer.encode(prompt).ids
+        ids = RbTorchAI.tensor([start + tokenizer.encode(answer).ids])
+        scores = RbTorchAI::NoGradGuard.new { TokenScores.new(model.forward(ids), ids) }
+        TensorUtils.to_flat_a(scores.log_probs).drop(start.length - 1).sum
+      end
+      preference = -> { score.call('Bye:', ' see you!') - score.call('Bye:', ' go away!') }
+      puts preference.call.abs < 0.2
+    output: |
+      true
+  - title: { pl: Pary preferencji, en: Preference pairs }
+    text:
+      pl: |
+        Każdy wiersz ma pytanie (`prompt`), odpowiedź lepszą (`chosen`) i gorszą (`rejected`). Takie dane łatwiej zebrać niż
+        idealne odpowiedzi: wystarczy wskazać, która z dwóch jest lepsza.
+      en: |
+        Each row has a question (`prompt`), a better answer (`chosen`) and a worse one (`rejected`). Such data is easier to collect than perfect
+        answers: it is enough to point out which of two is better.
+    code: |
+      pairs = [
+        { prompt: 'Bye:', chosen: ' see you!', rejected: ' go away!' },
+        { prompt: 'Hi:', chosen: ' welcome!', rejected: ' what now?' }
+      ]
+      trainer = DPOTrainer.new(
+        model: model, tokenizer: tokenizer, train_dataset: pairs,
+        args: DPOConfig.new(max_steps: 40, learning_rate: 2e-4, beta: 0.5, logging_steps: 10)
+      )
+      puts trainer.total_steps
+    output: |
+      40
+  - title: { pl: Ucz i sprawdź miary, en: Train and check the metrics }
+    text:
+      pl: |
+        DPO podnosi prawdopodobieństwo lepszej odpowiedzi względem gorszej. `rewards/margins` mierzy tę różnicę w porównaniu
+        z modelem sprzed treningu, a `rewards/accuracies` to udział par, w których wygrywa lepsza. `beta` pilnuje, żeby model nie
+        oddalił się za bardzo od punktu wyjścia.
+      en: |
+        DPO raises the probability of the better answer relative to the worse one. `rewards/margins` measures this difference compared to the
+        model before training, and `rewards/accuracies` is the share of pairs in which the better one wins. `beta` keeps the model from
+        moving too far from its starting point.
+    code: |
+      trainer.train
+      margins = trainer.log_history.map { |entry| entry[:'rewards/margins'] }
+      puts margins.last > margins.first
+      puts trainer.log_history.last[:'rewards/accuracies']
+    output: |
+      true
+      1.0
+  - title: { pl: Zapytaj model, en: Ask the model }
+    text:
+      pl: |
+        Teraz model wybiera uprzejme odpowiedzi, a grubiańska jest wyraźnie mniej prawdopodobna. Nie przesadzaj z liczbą kroków i `learning_rate`: zbyt silne
+        DPO psuje model, który zaczyna wtedy pisać bez sensu.
+      en: |
+        Now the model chooses the polite answers, and the rude one is clearly less likely. Do not overdo the number of steps and `learning_rate`:
+        too strong DPO spoils the model, which then starts to write nonsense.
+    code: |
+      puts trainer.complete(['Bye:', 'Hi:'], max_new_tokens: 15)
+      puts preference.call > 0.5
+    output: |2
+       see you!
+       welcome!
+      true
+exercise:
+  text:
+    pl: |
+      Odwróć preferencje: zamień `chosen` z `rejected` i ucz ten sam model 80 kroków. Czy zmieni zdanie?
+    en: |
+      Reverse the preferences: swap `chosen` and `rejected` and train the same model for 80 steps. Will it
+      change its mind?
+  code: |
+    reversed = pairs.map { |pair| { prompt: pair[:prompt], chosen: pair[:rejected], rejected: pair[:chosen] } }
+    rude = DPOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: reversed,
+                          args: DPOConfig.new(max_steps: 80, learning_rate: 2e-4, beta: 0.5))
+    rude.train
+    puts rude.complete(['Bye:', 'Hi:'], max_new_tokens: 15)
+  output: |2
+     go away!
+     what now?

@@ -1,0 +1,93 @@
+id: distillation
+level: intermediate
+title: { pl: Destylacja, en: Distillation }
+summary:
+  pl: Przekaż wiedzę dużego modelu małemu, bez przykładowych odpowiedzi.
+  en: Pass the knowledge of a large model to a small one, without example answers.
+steps:
+  - title: { pl: Nauczyciel i uczeń, en: Teacher and student }
+    text:
+      pl: |
+        Mały model działa szybciej i mieści się na słabszym sprzęcie. Destylacja uczy go naśladować większy. Oba modele muszą mieć ten sam
+        tokenizer, bo porównuje się ich prawdopodobieństwa dla każdego tokenu słownika.
+      en: |
+        A small model is faster and fits on weaker hardware. Distillation teaches it to imitate a larger one. Both models must have the same
+        tokenizer, because their probabilities are compared for every token of the vocabulary.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      build = lambda do |size, layers|
+        Models::CausalLM.new(Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: size,
+                                                           num_hidden_layers: layers, num_attention_heads: 2))
+      end
+      teacher = build.call(64, 2)
+      student = build.call(32, 1)
+      puts teacher.num_parameters.fdiv(student.num_parameters).round
+    output: |
+      5
+  - title: { pl: Wykształć nauczyciela, en: Educate the teacher }
+    text:
+      pl: Tutaj uczymy go sami. Zwykle to gotowy duży model.
+      en: Here we train it ourselves. Usually it is a ready-made large model.
+    code: |
+      facts = { 'Bees make' => ' honey.', 'Cows give' => ' milk.' }
+      school = SFTTrainer.new(
+        model: teacher, tokenizer: tokenizer,
+        train_dataset: facts.map { |prompt, completion| { prompt: prompt, completion: completion } },
+        args: SFTConfig.new(max_steps: 100, learning_rate: 5e-3)
+      )
+      school.train
+      puts school.complete(facts.keys, max_new_tokens: 12)
+    output: |2
+       honey.
+       milk.
+  - title: { pl: Ucz ucznia samymi pytaniami, en: Train the student with prompts only }
+    text:
+      pl: |
+        `DistillationTrainer` dostaje tylko pytania. Uczeń pisze odpowiedź, a nauczyciel podaje, jakie prawdopodobieństwa sam dałby w każdym miejscu.
+        `beta: 0.0` każe uczniowi objąć wszystko, co nauczyciel uważa za możliwe. To dobry wybór dla ucznia, który zaczyna od zera.
+      en: |
+        `DistillationTrainer` gets only the prompts. The student writes an answer, and the teacher says what probabilities it would give at each place.
+        `beta: 0.0` makes the student cover everything the teacher considers possible. This is a good choice for a student that starts from scratch.
+    code: |
+      trainer = DistillationTrainer.new(
+        model: student, teacher_model: teacher, tokenizer: tokenizer,
+        train_dataset: facts.keys.map { |prompt| { prompt: prompt } } * 8,
+        args: DistillationConfig.new(max_steps: 200, learning_rate: 1e-2, beta: 0.0, max_completion_length: 10,
+                                     per_device_train_batch_size: 16)
+      )
+      trainer.train
+      losses = trainer.log_history.map { |entry| entry[:loss] }
+      puts losses.last < losses.first / 10
+    output: |
+      true
+  - title: { pl: Egzamin, en: The exam }
+    text:
+      pl: Uczeń nie widział ani jednej gotowej odpowiedzi, a mimo to odpowiada jak nauczyciel.
+      en: The student has not seen a single ready answer, yet it answers like the teacher.
+    code: |
+      puts trainer.complete(facts.keys, max_new_tokens: 12)
+    output: |2
+       honey.
+       milk.
+exercise:
+  text:
+    pl: |
+      `GKDTrainer` łączy odpowiedzi ucznia z odpowiedziami ze zbioru. Ucz nim nowego, małego modelu, z `lmbda: 0.5`, i sprawdź odpowiedzi.
+    en: |
+      `GKDTrainer` mixes the student's answers with answers from the dataset. Use it to train a new small model, with `lmbda: 0.5`, and check the
+      answers.
+  code: |
+    gkd = GKDTrainer.new(
+      model: build.call(32, 1), teacher_model: teacher, tokenizer: tokenizer,
+      train_dataset: facts.map { |prompt, completion| { prompt: prompt, completion: completion } } * 4,
+      args: GKDConfig.new(max_steps: 200, learning_rate: 1e-2, beta: 0.0, lmbda: 0.5, max_completion_length: 10)
+    )
+    gkd.train
+    puts gkd.complete(facts.keys, max_new_tokens: 12)
+  output: |2
+     honey.
+     milk.

@@ -1,0 +1,121 @@
+id: custom-model
+level: expert
+title: { pl: Własny model w trenerach gema, en: Your own model in the gem's trainers }
+summary:
+  pl: Napisz sieć rekurencyjną GRU i trenuj ją metodami SFT i DPO, bez transformera.
+  en: Write a recurrent GRU network and train it with SFT and DPO, without a transformer.
+steps:
+  - title: { pl: Czego wymaga trener, en: What a trainer requires }
+    text:
+      pl: |
+        Trener nie zna wnętrza modelu. Wymaga metody `forward(input_ids, attention_mask:, position_ids:)`, która zwraca logity w kształcie
+        [partia, długość, słownik]. Uzupełnienie jest po prawej stronie, a GRU czyta od lewej, więc maska nie jest mu potrzebna.
+
+        Do DPO potrzebne są jeszcze `config` i konstruktor `new(config)`, bo trener tworzy kopię modelu.
+      en: |
+        A trainer does not know what is inside the model. It requires the `forward(input_ids, attention_mask:, position_ids:)` method, which returns logits of
+        shape [batch, length, vocabulary]. Padding is on the right and a GRU reads from the left, so it does not need the mask.
+
+        DPO also needs `config` and the constructor `new(config)`, because the trainer creates a copy of the model.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      NN = RbTorchAI::Nn
+      RecurrentConfig = Struct.new(:vocab_size, :hidden_size, :eos_token_id)
+
+      class RecurrentModel < NN::Module
+        attr_reader :config
+
+        def initialize(config)
+          super('recurrent_model')
+          @config = config
+          @embedding = register_module('embedding', NN::EmbeddingImpl.new(config.vocab_size, config.hidden_size))
+          @memory = register_module('memory', NN::GRUImpl.new(config.hidden_size, config.hidden_size, batch_first: true))
+          @head = register_module('head', NN::LinearImpl.new(config.hidden_size, config.vocab_size))
+        end
+
+        def forward(input_ids, attention_mask: nil, position_ids: nil)
+          states, = @memory.forward(@embedding.forward(input_ids))
+          @head.forward(states)
+        end
+      end
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = RecurrentModel.new(RecurrentConfig.new(tokenizer.vocab_size, 64, tokenizer.eos_token_id))
+      p model.forward(RbTorchAI.tensor([[1, 2, 3], [4, 5, 6]])).sizes
+    output: |
+      [2, 3, 260]
+  - title: { pl: Pisanie tekstu, en: Writing text }
+    text:
+      pl: |
+        `trainer.complete` woła metodę `generate_batch`. Dopisujemy jej najprostszą wersję: dla każdego pytania osobno i bez losowania. Klasę w Ruby
+        można otworzyć ponownie, więc dodajemy samą metodę.
+      en: |
+        `trainer.complete` calls the `generate_batch` method. We add its simplest version: each prompt separately and without sampling. In Ruby a class can be
+        reopened, so we add just the method.
+    code: |
+      class RecurrentModel
+        def generate_batch(prompts, max_new_tokens:, eos_token_id: nil)
+          stops = Array(eos_token_id)
+          RbTorchAI::NoGradGuard.new { prompts.map { |ids| extend_prompt(ids, max_new_tokens, stops) } }
+        end
+
+        private
+
+        def extend_prompt(ids, count, stops)
+          added = []
+          count.times do
+            added << forward(RbTorchAI.tensor([ids + added])).select(1, -1).argmax.item
+            break if stops.include?(added.last)
+          end
+          added
+        end
+      end
+      puts model.generate_batch([[65]], max_new_tokens: 5).first.length
+    output: |
+      5
+  - title: { pl: SFT na GRU, en: SFT on a GRU }
+    text:
+      pl: Trener działa tak samo jak z transformerem.
+      en: The trainer works the same way as with a transformer.
+    code: |
+      texts = ['Up: down', 'Up: sky', 'Hot: cold', 'Hot: sun']
+      sft = SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: texts.map { |text| { text: text } },
+                           args: SFTConfig.new(max_steps: 120, learning_rate: 1e-2))
+      sft.train
+      puts sft.complete(['Up:'], max_new_tokens: 10).first.then { |answer| [' down', ' sky'].include?(answer) }
+    output: |
+      true
+  - title: { pl: DPO na GRU, en: DPO on a GRU }
+    text:
+      pl: |
+        Wolimy przeciwieństwa od skojarzeń. Trener sam robi zamrożoną kopię odniesienia dzięki `config`. Gdyby konstruktor wyglądał inaczej,
+        można podać własną kopię w `ref_model`.
+      en: |
+        We prefer opposites to associations. The trainer makes a frozen reference copy by itself thanks to `config`. If the constructor were different, you could
+        give your own copy in `ref_model`.
+    code: |
+      pairs = [{ prompt: 'Up:', chosen: ' down', rejected: ' sky' }, { prompt: 'Hot:', chosen: ' cold', rejected: ' sun' }]
+      dpo = DPOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: pairs,
+                           args: DPOConfig.new(max_steps: 40, learning_rate: 5e-4, beta: 0.5))
+      dpo.train
+      puts dpo.ref_model.class
+      puts dpo.complete(['Up:', 'Hot:'], max_new_tokens: 10)
+    output: |
+      RecurrentModel
+       down
+       cold
+exercise:
+  text:
+    pl: Zapisz wagi metodą `RbTorchAI.save`, wczytaj je do nowego modelu tej klasy i sprawdź odpowiedź.
+    en: Save the weights with `RbTorchAI.save`, load them into a new model of this class and check the answer.
+  code: |
+    RbTorchAI.save(model, 'recurrent.pt')
+    copy = RecurrentModel.new(model.config)
+    RbTorchAI.load(copy, 'recurrent.pt')
+    ids = copy.generate_batch([tokenizer.encode('Hot:').ids], max_new_tokens: 10, eos_token_id: tokenizer.eos_token_id)
+    puts tokenizer.decode(ids.first)
+  output: |2
+     cold

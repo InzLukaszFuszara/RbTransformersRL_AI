@@ -1,0 +1,95 @@
+id: sampling
+level: basic
+title: { pl: Losowe odpowiedzi, en: Random answers }
+summary:
+  pl: Użyj temperatury, top_k i ziarna, żeby model odpowiadał różnie, ale nie bez sensu.
+  en: Use temperature, top_k and a seed so that the model answers differently but still makes sense.
+steps:
+  - title: { pl: Model z dwiema dobrymi odpowiedziami, en: A model with two good answers }
+    text:
+      pl: |
+        W danych to samo pytanie ma dwie odpowiedzi. Model uczy się, że obie są prawdopodobne. Bez losowania zawsze wybiera jednak
+        tę samą, trochę bardziej prawdopodobną.
+      en: |
+        In the data the same question has two answers. The model learns that both are likely. Without sampling it still always picks
+        the same one, the slightly more likely one.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                      num_hidden_layers: 1, num_attention_heads: 2)
+      )
+      trainer = SFTTrainer.new(
+        model: model, tokenizer: tokenizer,
+        train_dataset: [{ text: 'Drink: tea' }, { text: 'Drink: milk' }],
+        args: SFTConfig.new(max_steps: 100, learning_rate: 1e-2)
+      )
+      trainer.train
+      answers = trainer.complete(['Drink:'] * 20, max_new_tokens: 8)
+      puts answers.uniq.length
+    output: |
+      1
+  - title: { pl: Temperatura, en: Temperature }
+    text:
+      pl: |
+        Z opcją `temperature` model losuje token według prawdopodobieństw. Wartość 1 nie zmienia ich, mniejsza wzmacnia
+        najlepsze tokeny, a większa wyrównuje szanse. Teraz pojawiają się obie odpowiedzi.
+      en: |
+        With the `temperature` option the model draws a token according to the probabilities. A value of 1 leaves them unchanged,
+        a smaller one strengthens the best tokens, and a larger one evens out the chances. Now both answers appear.
+    code: |
+      answers = trainer.complete(['Drink:'] * 40, max_new_tokens: 8, temperature: 0.8,
+                                                  generator: RbTorchAI::Generator.new(1))
+      puts answers.include?(' tea')
+      puts answers.include?(' milk')
+    output: |
+      true
+      true
+  - title: { pl: Zbyt wysoka temperatura, en: Too high a temperature }
+    text:
+      pl: |
+        Przy temperaturze 5 szansę dostają też tokeny bez sensu. `top_k: 2` zostawia tylko dwa najlepsze tokeny w każdej pozycji,
+        a `top_p: 0.9` tyle najlepszych, żeby miały razem 90% szans. Liczymy, ile odpowiedzi jest znanych z danych.
+      en: |
+        At a temperature of 5 nonsensical tokens get a chance too. `top_k: 2` keeps only the two best tokens at each position, and
+        `top_p: 0.9` keeps as many of the best ones as needed to have 90% of the chances together. We count how many answers are
+        known from the data.
+    code: |
+      known = [' tea', ' milk']
+      count = lambda do |**options|
+        results = trainer.complete(['Drink:'] * 40, max_new_tokens: 8, generator: RbTorchAI::Generator.new(1), **options)
+        results.count { |text| known.include?(text) }
+      end
+      wild = count.call(temperature: 5.0)
+      calm = count.call(temperature: 0.8, top_p: 0.9)
+      puts wild < 10
+      puts calm > 30
+    output: |
+      true
+      true
+  - title: { pl: Powtarzalne losowanie, en: Repeatable sampling }
+    text:
+      pl: Generator z tym samym ziarnem daje te same odpowiedzi. Przydaje się to w testach i przy porównywaniu modeli.
+      en: A generator with the same seed gives the same answers. This is useful in tests and when you compare models.
+    code: |
+      draw = lambda do |seed|
+        trainer.complete(['Drink:'] * 20, max_new_tokens: 8, temperature: 1.0, generator: RbTorchAI::Generator.new(seed))
+      end
+      puts draw.call(7) == draw.call(7)
+      puts draw.call(7) == draw.call(8)
+    output: |
+      true
+      false
+exercise:
+  text:
+    pl: Sprawdź, że `top_k` równe 1 daje to samo co pisanie bez losowania, nawet przy wysokiej temperaturze.
+    en: Check that `top_k` equal to 1 gives the same result as writing without sampling, even at a high temperature.
+  code: |
+    greedy = trainer.complete(['Drink:'], max_new_tokens: 8)
+    puts trainer.complete(['Drink:'], max_new_tokens: 8, temperature: 5.0, top_k: 1) == greedy
+  output: |
+    true

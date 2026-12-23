@@ -14,6 +14,8 @@ Gem::Specification.new do |spec|
     reward modeling of Llama, Qwen2 and Qwen3 models in the Hugging Face format, with or without LoRA adapters,
     checked against TRL #{RbTransformersRLAI::TRL_VERSION}.
 
+    Tutorials in English and Polish: https://inzlukaszfuszara.github.io/RbTransformersRL_AI/
+
     rbtorch_ai compiles a native extension during installation and needs LibTorch and a C++20 compiler.
   TEXT
   spec.homepage = 'https://github.com/InzLukaszFuszara/RbTransformersRL_AI'
@@ -21,7 +23,7 @@ Gem::Specification.new do |spec|
   spec.bindir = 'exe'
   spec.executables = ['rbtrl']
   spec.files = Dir['lib/**/*.{rb,jinja,bib}', 'exe/*', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE',
-                   'LICENSES/*.txt']
+                   'LICENSES/{Apache-2.0,latex2sympy-MIT}.txt']
   spec.metadata = {
     'source_code_uri' => spec.homepage,
     'changelog_uri' => "#{spec.homepage}/blob/main/CHANGELOG.md",

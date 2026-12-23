@@ -1,0 +1,97 @@
+id: training-settings
+level: basic
+title: { pl: Ustawienia treningu, en: Training settings }
+summary:
+  pl: Zaplanuj kroki, epoki i partie, a potem zapisz ustawienia do pliku.
+  en: Plan steps, epochs and batches, and then save the settings to a file.
+steps:
+  - title: { pl: Obiekt konfiguracji, en: The configuration object }
+    text:
+      pl: |
+        Każdy trener ma swoją klasę ustawień: `SFTConfig`, `DPOConfig`, `GRPOConfig` i tak dalej. Czego nie podasz, ma wartość
+        domyślną. Literówka w nazwie od razu daje błąd.
+      en: |
+        Every trainer has its own settings class: `SFTConfig`, `DPOConfig`, `GRPOConfig` and so on. What you leave out has a default
+        value. A typo in a name gives an error at once.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      args = SFTConfig.new(learning_rate: 1e-2, per_device_train_batch_size: 4)
+      puts args.learning_rate
+      puts args.num_train_epochs
+      begin
+        SFTConfig.new(learning_rte: 1e-2)
+      rescue ConfigurationError => e
+        puts e.message
+      end
+    output: |
+      0.01
+      3
+      Unknown options: learning_rte
+  - title: { pl: "Epoki, partie i kroki", en: "Epochs, batches and steps" }
+    text:
+      pl: |
+        Partia (batch) to przykłady przetwarzane razem, epoka to jedno przejście przez dane, a krok to jedna poprawka wag.
+        20 przykładów po 4 w partii to 5 kroków na epokę, a w 3 epokach 15. `max_steps` zastępuje tę liczbę własną.
+      en: |
+        A batch is the examples processed together, an epoch is one pass through the data and a step is one weight update. 20 examples
+        with 4 per batch make 5 steps per epoch and 15 in 3 epochs. `max_steps` replaces this number with your own.
+    code: |
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      config = Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                             num_hidden_layers: 1, num_attention_heads: 2)
+      dataset = Array.new(20) { |i| { text: "Number #{i}" } }
+      build = lambda do |**options|
+        SFTTrainer.new(model: Models::CausalLM.new(config), tokenizer: tokenizer, train_dataset: dataset,
+                       args: SFTConfig.new(learning_rate: 1e-2, **options))
+      end
+      puts build.call(per_device_train_batch_size: 4).total_steps
+      puts build.call(per_device_train_batch_size: 4, max_steps: 7).total_steps
+    output: |
+      15
+      7
+  - title: { pl: Akumulacja gradientu, en: Gradient accumulation }
+    text:
+      pl: |
+        Duża partia uczy stabilniej, ale zajmuje więcej pamięci. `gradient_accumulation_steps: 2` liczy dwie małe partie i dopiero
+        potem poprawia wagi. Wynik jest taki jak przy partii dwa razy większej, bez dodatkowej pamięci.
+      en: |
+        A large batch makes training more stable but takes more memory. `gradient_accumulation_steps: 2` processes two small batches
+        and only then updates the weights. The result is the same as with a batch twice as large, without the extra memory.
+    code: |
+      losses = [{ per_device_train_batch_size: 8 }, { per_device_train_batch_size: 4, gradient_accumulation_steps: 2 }]
+               .map do |options|
+        RbTorchAI.manual_seed(0)
+        trainer = build.call(max_steps: 5, **options)
+        trainer.train.training_loss
+      end
+      difference = losses.first - losses.last
+      puts difference.abs < 0.001
+    output: |
+      true
+  - title: { pl: Zapisz ustawienia, en: Save the settings }
+    text:
+      pl: |
+        `save` zapisuje wszystkie opcje jako JSON, a `load` je wczytuje. Trzymaj taki plik obok modelu, żeby móc powtórzyć
+        trening. `to_h` daje zwykły Hash.
+      en: |
+        `save` writes all options as JSON and `load` reads them. Keep such a file next to the model so that you can repeat the training.
+        `to_h` gives a plain Hash.
+    code: |
+      args.save('settings.json')
+      loaded = SFTConfig.load('settings.json')
+      puts loaded.per_device_train_batch_size
+      puts loaded.to_h == args.to_h
+    output: |
+      4
+      true
+exercise:
+  text:
+    pl: Ile kroków potrzeba na 10 epok przy partiach po 6 przykładów? Najpierw policz sam, potem sprawdź.
+    en: How many steps do 10 epochs take with batches of 6 examples? Work it out first, then check.
+  code: |
+    puts build.call(per_device_train_batch_size: 6, num_train_epochs: 10).total_steps
+  output: |
+    40

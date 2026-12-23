@@ -35,7 +35,7 @@ module RbTransformersRLAI
 
       # Wczytuje config.json zapisany przez Transformers albo gem.
       def self.load(path)
-        new(**HuggingFaceConfig.parse(JSON.parse(File.read(path), symbolize_names: true)))
+        new(**HuggingFaceConfig.parse(JSON.parse(File.read(path, encoding: 'UTF-8'), symbolize_names: true)))
       end
 
       # Rozmiar jednej głowicy uwagi.

@@ -1,0 +1,106 @@
+id: evaluation
+level: basic
+title: { pl: Sprawdzanie na nowych danych, en: Checking on new data }
+summary:
+  pl: Odłóż część danych, mierz na niej stratę w czasie treningu i rozpoznaj przeuczenie.
+  en: Set part of the data aside, measure the loss on it during training and recognize overfitting.
+steps:
+  - title: { pl: Podziel dane, en: Split the data }
+    text:
+      pl: |
+        Mała strata na danych treningowych nie wystarcza: model mógł nauczyć się ich na pamięć. Dlatego część przykładów odkładamy
+        i nigdy na nich nie uczymy. `train_test_split` losuje je powtarzalnie.
+      en: |
+        A low loss on the training data is not enough: the model may have memorized it. This is why we set some examples aside and never
+        train on them. `train_test_split` draws them in a repeatable way.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      animals = %w[cat dog fox pig hen cow]
+      looks = %w[big small old fast calm]
+      sentences = animals.product(looks).map { |animal, look| { text: "The #{animal} is #{look}." } }
+      parts = Dataset.new(sentences).train_test_split(test_size: 0.2)
+      puts parts[:train].size
+      puts parts[:test].size
+      puts parts[:train].to_a.intersect?(parts[:test].to_a)
+    output: |
+      24
+      6
+      false
+  - title: { pl: Mierz w czasie treningu, en: Measure during training }
+    text:
+      pl: |
+        Trener dostaje zbiór testowy w `eval_dataset`, a `eval_steps` mówi, co ile kroków policzyć na nim stratę. Wpisy z takim
+        pomiarem mają w dzienniku klucz `eval_loss`. Strata maleje, choć model nie widział tych zdań: poznał ich budowę.
+      en: |
+        The trainer gets the test dataset in `eval_dataset`, and `eval_steps` says how often to compute the loss on it. Log entries with
+        such a measurement have the `eval_loss` key. The loss falls although the model has not seen these sentences: it has learned
+        how they are built.
+    code: |
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      config = Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                             num_hidden_layers: 1, num_attention_heads: 2)
+      trainer = SFTTrainer.new(
+        model: Models::CausalLM.new(config), tokenizer: tokenizer,
+        train_dataset: parts[:train], eval_dataset: parts[:test],
+        args: SFTConfig.new(max_steps: 90, learning_rate: 1e-2, eval_steps: 30)
+      )
+      trainer.train
+      eval_losses = trainer.log_history.filter_map { |entry| entry[:eval_loss] }
+      puts eval_losses.length
+      puts eval_losses.last < eval_losses.first
+    output: |
+      3
+      true
+  - title: { pl: Pomiar na żądanie, en: Measure on demand }
+    text:
+      pl: |
+        `evaluate` liczy to samo w dowolnej chwili i nie zmienia modelu. `eval_mean_token_accuracy` to udział tokenów, które model
+        odgadł. Nie może być równy 1, bo z „The cat is” nie wynika, jaki jest kot.
+      en: |
+        `evaluate` computes the same thing at any time and does not change the model. `eval_mean_token_accuracy` is the share of tokens
+        that the model guessed. It cannot be 1, because "The cat is" does not say what the cat is like.
+    code: |
+      result = trainer.evaluate
+      puts result[:eval_loss] == eval_losses.last
+      puts result[:eval_mean_token_accuracy].between?(0.6, 0.99)
+      strange = trainer.evaluate([{ text: 'Buy 7 lamps!' }])
+      puts strange[:eval_loss] > 5 * result[:eval_loss]
+    output: |
+      true
+      true
+      true
+  - title: { pl: Przeuczenie, en: Overfitting }
+    text:
+      pl: |
+        Uczymy drugi model tylko na trzech zdaniach. Strata treningowa spada prawie do zera, ale na odłożonych zdaniach jest dużo
+        większa. Taka różnica oznacza przeuczenie. Pomaga więcej różnych danych albo mniej kroków.
+      en: |
+        We train a second model on three sentences only. The training loss falls almost to zero, but on the sentences set aside it is much
+        higher. Such a gap means overfitting. More varied data or fewer steps help.
+    code: |
+      narrow = SFTTrainer.new(
+        model: Models::CausalLM.new(config), tokenizer: tokenizer,
+        train_dataset: parts[:train].first(3), eval_dataset: parts[:test],
+        args: SFTConfig.new(max_steps: 90, learning_rate: 1e-2)
+      )
+      narrow.train
+      gap = ->(trained) { trained.evaluate[:eval_loss] - trained.log_history.reverse.find { |row| row[:loss] }[:loss] }
+      puts gap.call(narrow) > 1
+      puts gap.call(narrow) > gap.call(trainer)
+    output: |
+      true
+      true
+exercise:
+  text:
+    pl: Na ilu wierszach testowych model `trainer` i na ilu model `narrow` ma stratę mniejszą niż 1? Porównaj te liczby.
+    en: On how many test rows does `trainer` have a loss below 1, and on how many does `narrow`? Compare the numbers.
+  code: |
+    good = [trainer, narrow].map do |trained|
+      parts[:test].count { |row| trained.evaluate([row])[:eval_loss] < 1 }
+    end
+    puts good.first > good.last
+  output: |
+    true

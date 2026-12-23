@@ -1,0 +1,102 @@
+id: dataset-files
+level: basic
+title: { pl: Dane z plików, en: Data from files }
+summary:
+  pl: Wczytaj JSON Lines i CSV, użyj katalogu z częścią testową i zmieszaj kilka źródeł.
+  en: Load JSON Lines and CSV, use a directory with a test split and mix several sources.
+steps:
+  - title: { pl: JSON Lines, en: JSON Lines }
+    text:
+      pl: |
+        Zbiory do treningu modeli językowych najczęściej są w plikach `.jsonl`: każdy wiersz to osobny obiekt JSON. Tworzymy taki plik
+        i wczytujemy go metodą `Dataset.load`, która rozpoznaje format po rozszerzeniu.
+      en: |
+        Datasets for language models usually come as `.jsonl` files: each line is a separate JSON object. We create such a file and
+        load it with `Dataset.load`, which recognizes the format by the extension.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      rows = [
+        { prompt: 'Capital of Poland:', completion: ' Warsaw' },
+        { prompt: 'Capital of France:', completion: ' Paris' }
+      ]
+      File.write('capitals.jsonl', rows.map { |row| "#{JSON.generate(row)}\n" }.join)
+      capitals = Dataset.load('capitals.jsonl')
+      puts capitals.size
+      puts capitals[1][:completion]
+    output: |
+      2
+       Paris
+  - title: { pl: CSV, en: CSV }
+    text:
+      pl: |
+        Plik CSV może pochodzić z arkusza kalkulacyjnego. Gem rozpoznaje kolumny z liczbami i wartościami logicznymi, a puste pole
+        zamienia na `nil`. Tak samo wczytasz też pliki `.json` i `.parquet` (te drugie wymagają gema `polars-df`).
+      en: |
+        A CSV file may come from a spreadsheet. The gem recognizes columns with numbers and booleans and turns an empty field into
+        `nil`. You can load `.json` and `.parquet` files in the same way (the latter need the `polars-df` gem).
+    code: |
+      File.write('ratings.csv', <<~CSV)
+        prompt,completion,label,score
+        The sky is, blue.,true,5
+        The sky is, a fish.,false,
+      CSV
+      ratings = Dataset.load('ratings.csv')
+      p ratings.map { |row| row[:label] }
+      p ratings.map { |row| row[:score] }
+    output: |
+      [true, false]
+      [5, nil]
+  - title: { pl: Katalog z częściami, en: A directory with splits }
+    text:
+      pl: |
+        Zbiór bywa katalogiem z osobnymi plikami `train` i `test`. Podaj wtedy katalog i nazwę części w opcji `split`.
+        Domyślnie wczytuje się `train`.
+      en: |
+        A dataset is sometimes a directory with separate `train` and `test` files. Then give the directory and the name of the part in
+        the `split` option. The default is `train`.
+    code: |
+      Dir.mkdir('arithmetic') unless Dir.exist?('arithmetic')
+      write = lambda do |name, pairs|
+        lines = pairs.map { |a, b| "#{JSON.generate(text: "#{a}+#{b}=#{a + b}")}\n" }
+        File.write("arithmetic/#{name}.jsonl", lines.join)
+      end
+      write.call('train', [[1, 1], [2, 3], [4, 4], [5, 1]])
+      write.call('test', [[2, 2]])
+      puts Dataset.load('arithmetic').size
+      puts Dataset.load('arithmetic', split: 'test').first[:text]
+    output: |
+      4
+      2+2=4
+  - title: { pl: Mieszanka źródeł, en: A mixture of sources }
+    text:
+      pl: |
+        `Dataset.mixture` łączy kilka źródeł w podanych proporcjach. Tutaj połowę wyniku mają stanowić działania, a połowę opisy
+        zwierząt. Mniejszy zbiór ma dwa wiersze, więc z większego też biorą się tylko dwa.
+      en: |
+        `Dataset.mixture` joins several sources in the given proportions. Here half of the result should be arithmetic and half animal
+        descriptions. The smaller dataset has two rows, so only two are taken from the larger one as well.
+    code: |
+      File.write('animals.csv', "text\nA cat purrs.\nA dog barks.\n")
+      mixed = Dataset.mixture([{ path: 'arithmetic', fraction: 0.5 }, { path: 'animals.csv', fraction: 0.5 }])
+      puts(mixed.map { |row| row[:text] })
+    output: |
+      1+1=2
+      2+3=5
+      A cat purrs.
+      A dog barks.
+exercise:
+  text:
+    pl: |
+      Zapisz w `good.jsonl` tylko te wiersze zbioru `ratings`, które mają `label` równe `true`, bez kolumny `score`.
+      Potem wczytaj plik i wypisz jego kolumny.
+    en: |
+      Save to `good.jsonl` only the rows of `ratings` whose `label` is `true`, without the `score` column. Then load the file and
+      print its columns.
+  code: |
+    good = ratings.filter_rows { |row| row[:label] }.select_columns(:prompt, :completion, :label)
+    File.write('good.jsonl', good.map { |row| "#{JSON.generate(row)}\n" }.join)
+    p Dataset.load('good.jsonl').column_names
+  output: |
+    [:prompt, :completion, :label]

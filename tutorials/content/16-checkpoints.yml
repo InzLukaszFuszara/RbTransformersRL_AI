@@ -1,0 +1,94 @@
+id: checkpoints
+level: basic
+title: { pl: Wznawianie treningu, en: Resuming training }
+summary:
+  pl: Zapisuj punkty kontrolne i kontynuuj przerwany trening bez utraty postępu.
+  en: Save checkpoints and continue an interrupted training without losing progress.
+steps:
+  - title: { pl: Zapisuj w czasie treningu, en: Save during training }
+    text:
+      pl: |
+        Długi trening może przerwać awaria. `save_steps: 20` co 20 kroków zapisuje punkt kontrolny w `output_dir`: wagi, stan
+        optymalizatora i dziennik.
+      en: |
+        A long training may be interrupted by a failure. `save_steps: 20` saves a checkpoint in `output_dir` every 20 steps: the weights,
+        the optimizer state and the log.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      tokenizer = Tokenization::ByteTokenizer.new
+      config = Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                             num_hidden_layers: 1, num_attention_heads: 2)
+      build = lambda do
+        SFTTrainer.new(model: Models::CausalLM.new(config), tokenizer: tokenizer,
+                       train_dataset: [{ text: 'One two three.' }, { text: 'Four five six.' }],
+                       args: SFTConfig.new(max_steps: 60, learning_rate: 1e-2, save_steps: 20, output_dir: 'run'))
+      end
+      RbTorchAI.manual_seed(0)
+      full = build.call
+      full.train
+      puts Dir.children('run').sort
+      puts Dir.children('run/checkpoint-20').sort
+    output: |
+      checkpoint-20
+      checkpoint-40
+      checkpoint-60
+      optimizer.pt
+      trainer_state.json
+      weights.pt
+  - title: { pl: Wznów od punktu, en: Resume from a checkpoint }
+    text:
+      pl: |
+        Udajemy, że trening przerwał się po kroku 20. Nowy trener ma inne losowe wagi, ale `resume_from_checkpoint` zastępuje je
+        zapisanymi i przechodzi do kroku 21.
+      en: |
+        We pretend that the training was interrupted after step 20. The new trainer has different random weights, but
+        `resume_from_checkpoint` replaces them with the saved ones and moves on to step 21.
+    code: |
+      resumed = build.call
+      resumed.train(resume_from_checkpoint: 'run/checkpoint-20')
+      puts resumed.global_step
+      puts resumed.log_history.length
+    output: |
+      60
+      6
+  - title: { pl: Ten sam wynik, en: The same result }
+    text:
+      pl: |
+        Wznowiony trening kończy z taką samą stratą i takimi samymi odpowiedziami jak nieprzerwany. Wyjątkiem są modele
+        z dropoutem, bo stan generatora losowego nie jest zapisywany.
+      en: |
+        The resumed training ends with the same loss and the same answers as the uninterrupted one. Models with dropout are an exception,
+        because the state of the random generator is not saved.
+    code: |
+      losses = [full, resumed].map { |trainer| trainer.log_history.last[:loss] }
+      difference = losses.first - losses.last
+      puts difference.abs < 1e-4
+      puts resumed.complete(['One', 'Four'], max_new_tokens: 20)
+    output: |
+      true
+       two three.
+       five six.
+  - title: { pl: Punkt kontrolny a model, en: A checkpoint versus a model }
+    text:
+      pl: |
+        Punkt kontrolny służy do wznawiania i zawiera więcej, niż potrzeba do pisania tekstu. Gotowy model zapisz metodą
+        `save_model`. Wczytuj tylko punkty kontrolne z zaufanych źródeł.
+      en: |
+        A checkpoint is for resuming and contains more than you need for writing text. Save the finished model with `save_model`. Load
+        checkpoints only from sources you trust.
+    code: |
+      resumed.save_model('final')
+      size = ->(directory) { Dir.glob("#{directory}/*").sum { |file| File.size(file) } }
+      puts size.call('run/checkpoint-60') > 2 * size.call('final')
+    output: |
+      true
+exercise:
+  text:
+    pl: Wczytaj stan z `run/checkpoint-40/trainer_state.json` i wypisz numer kroku.
+    en: Read the state from `run/checkpoint-40/trainer_state.json` and print the step number.
+  code: |
+    puts JSON.parse(File.read('run/checkpoint-40/trainer_state.json'))['global_step']
+  output: |
+    40

@@ -1,0 +1,115 @@
+id: dpo-options
+level: intermediate
+title: { pl: DPO bez niespodzianek, en: DPO without surprises }
+summary:
+  pl: Dobierz beta, porównaj straty, przygotuj pary i pilnuj, żeby model się nie zepsuł.
+  en: Choose beta, compare losses, prepare pairs and make sure the model does not break.
+steps:
+  - title: { pl: Pary ze wspólnym początkiem, en: Pairs with a shared beginning }
+    text:
+      pl: |
+        W wielu zbiorach `chosen` i `rejected` zawierają też pytanie. Trener sam wydziela wspólny początek jako `prompt`. Możesz podejrzeć
+        wynik metodą `extract_prompt`. Spacja przed odpowiedzią należy do odpowiedzi.
+      en: |
+        In many datasets `chosen` and `rejected` contain the question too. The trainer separates the shared beginning as `prompt` by itself. You can
+        preview the result with `extract_prompt`. The space before an answer belongs to the answer.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      row = { chosen: 'Tea or coffee? Tea, please.', rejected: 'Tea or coffee? Whatever.' }
+      pair = DataUtils.extract_prompt(row)
+      p pair.values
+    output: |
+      ["Tea or coffee?", " Tea, please.", " Whatever."]
+  - title: { pl: Wspólny punkt wyjścia, en: A common starting point }
+    text:
+      pl: |
+        Żeby uczciwie porównać ustawienia, każdy trening musi zaczynać od tego samego modelu. Zapisujemy go raz i wczytujemy przed
+        każdą próbą.
+      en: |
+        To compare settings fairly, every training must start from the same model. We save it once and load it before each trial.
+    code: |
+      RbTorchAI.manual_seed(1)
+      tokenizer = Tokenization::ByteTokenizer.new
+      start = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 64, num_hidden_layers: 2)
+      )
+      SFTTrainer.new(model: start, tokenizer: tokenizer, train_dataset: row.values.map { |text| { text: text } },
+                     args: SFTConfig.new(max_steps: 100, learning_rate: 1e-2)).train
+      start.save_pretrained('start')
+
+      run = lambda do |**options|
+        trainer = DPOTrainer.new(model: Models::CausalLM.from_pretrained('start'), tokenizer: tokenizer, train_dataset: [row],
+                                 args: DPOConfig.new(max_steps: 40, learning_rate: 2e-4, logging_steps: 40, **options))
+        trainer.train
+        trainer
+      end
+      puts run.call.complete(['Tea or coffee?'], max_new_tokens: 20)
+    output: |2
+       Tea, please.
+  - title: { pl: Rola beta, en: The role of beta }
+    text:
+      pl: |
+        `beta` mówi, jak mocno trzymać się modelu odniesienia, czyli kopii z początku treningu. Małe `beta` pozwala odejść daleko, duże
+        szybko uznaje, że różnica już wystarcza. Miara `rewards/margins` jest mnożona przez `beta`, więc żeby porównać próby, dzielimy ją.
+      en: |
+        `beta` says how strongly to stick to the reference model, which is a copy from the beginning of the training. A small `beta` allows moving far
+        away, a large one soon decides that the difference is sufficient. The `rewards/margins` metric is multiplied by `beta`, so we divide it to
+        compare the trials.
+    code: |
+      shift = ->(trainer) { trainer.evaluate([row])[:'eval_rewards/margins'] / trainer.args.beta }
+      free, strict = [0.1, 5.0].map { |beta| shift.call(run.call(beta: beta)) }
+      puts free > strict
+    output: |
+      true
+  - title: { pl: Inne straty, en: Other losses }
+    text:
+      pl: |
+        Domyślna strata `sigmoid` dąży do coraz większej różnicy. `ipo` ma cel 1 / (2 · beta) i na nim poprzestaje, a `hinge` przestaje poprawiać parę,
+        gdy margines przekroczy 1. Łączenie strat ustawia lista w `loss_type` i wagi w `loss_weights`. Tu `sft` nie pozwala zapomnieć
+        dobrej odpowiedzi.
+      en: |
+        The default `sigmoid` loss aims for an ever larger difference. `ipo` has a target of 1 / (2 · beta) and stops there, and `hinge` stops improving
+        a pair once the margin exceeds 1. To combine losses, give a list in `loss_type` and weights in `loss_weights`. Here `sft` keeps the model from
+        forgetting the good answer.
+    code: |
+      [:sigmoid, :hinge, :ipo, %i[sigmoid sft]].each do |loss|
+        trainer = run.call(loss_type: loss)
+        answer = trainer.complete(['Tea or coffee?'], max_new_tokens: 20).first
+        puts "#{Array(loss).join(' + ')}:#{answer}"
+      end
+    output: |
+      sigmoid: Tea, please.
+      hinge: Tea, please.
+      ipo: Tea, please.
+      sigmoid + sft: Tea, please.
+  - title: { pl: Kiedy przerwać, en: When to stop }
+    text:
+      pl: |
+        Duży margines nie oznacza dobrego modelu. Zbyt silny trening obniża prawdopodobieństwo obu odpowiedzi i model zaczyna pisać bez sensu.
+        Pokazuje to `logps/chosen`: jeśli wyraźnie spada, zmniejsz `learning_rate` albo liczbę kroków.
+      en: |
+        A large margin does not mean a good model. Too strong a training lowers the probability of both answers and the model starts writing nonsense.
+        `logps/chosen` shows this: if it drops clearly, lower `learning_rate` or the number of steps.
+    code: |
+      careful = run.call
+      harsh = run.call(learning_rate: 3e-3)
+      measure = ->(trainer, name) { trainer.evaluate([row])[:"eval_#{name}"] }
+      puts measure.call(harsh, 'rewards/margins') > measure.call(careful, 'rewards/margins')
+      puts measure.call(harsh, 'logps/chosen') < measure.call(careful, 'logps/chosen')
+      puts harsh.complete(['Tea or coffee?'], max_new_tokens: 20).first == ' Tea, please.'
+    output: |
+      true
+      true
+      false
+exercise:
+  text:
+    pl: Policz model odniesienia z góry opcją `precompute_ref_log_probs`. Czy odpowiedź jest taka sama jak w `careful`?
+    en: Compute the reference model in advance with `precompute_ref_log_probs`. Is the answer the same as in `careful`?
+  code: |
+    ahead = run.call(precompute_ref_log_probs: true)
+    answers = [careful, ahead].map { |trainer| trainer.complete(['Tea or coffee?'], max_new_tokens: 20) }
+    puts answers.first == answers.last
+  output: |
+    true

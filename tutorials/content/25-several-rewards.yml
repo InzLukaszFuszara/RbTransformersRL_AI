@@ -1,0 +1,106 @@
+id: several-rewards
+level: intermediate
+title: { pl: Kilka nagród naraz, en: Several rewards at once }
+summary:
+  pl: Połącz nagrody z wagami w GRPO, użyj kolumn zbioru i dodaj własne miary.
+  en: Combine rewards with weights in GRPO, use dataset columns and add your own metrics.
+steps:
+  - title: { pl: Dwie nagrody, en: Two rewards }
+    text:
+      pl: |
+        Model ma pisać cyfrę podaną w kolumnie `digit` i nic więcej. Dzielimy to na dwie nagrody: za właściwą cyfrę i za krótką odpowiedź.
+        Osobne funkcje łatwiej zrozumieć i ważyć niż jedną skomplikowaną.
+      en: |
+        The model is to write the digit given in the `digit` column and nothing else. We split this into two rewards: for the right digit and for a short
+        answer. Separate functions are easier to understand and to weigh than one complicated function.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      correct = ->(completions:, digit:) { completions.zip(digit).map { |text, sign| text.start_with?(sign) ? 1.0 : 0.0 } }
+      brief = ->(completion_ids:) { completion_ids.map { |ids| ids.length <= 2 ? 1.0 : 0.0 } }
+      p correct.call(completions: %w[3 4x], digit: %w[3 3])
+      p brief.call(completion_ids: [[51, 257], [52, 120, 120]])
+    output: |
+      [1.0, 0.0]
+      [1.0, 0.0]
+  - title: { pl: Model na start, en: The starting model }
+    text:
+      pl: |
+        Wzmacnianie poprawia to, co model już czasem robi. Gdyby nigdy nie trafił na cyfrę, nie miałby czego wzmocnić. Dlatego najpierw krótko
+        uczymy go pisać przypadkowe cyfry, czasem jedną, a czasem trzy.
+      en: |
+        Reinforcement improves what the model already does sometimes. If it never came across a digit, there would be nothing to reinforce. So we first
+        briefly teach it to write random digits, sometimes one and sometimes three.
+    code: |
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 48,
+                                      num_hidden_layers: 1, num_attention_heads: 2)
+      )
+      names = { 'one' => '1', 'two' => '2', 'three' => '3' }
+      warmup = names.keys.product(%w[1 2 3 123 231 312]).map { |name, digits| { prompt: "#{name}=", completion: digits } }
+      SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: warmup,
+                     args: SFTConfig.new(max_steps: 60, learning_rate: 5e-3)).train
+      dataset = Dataset.new(names.map { |name, digit| { prompt: "#{name}=", digit: digit } } * 4)
+      puts dataset.size
+    output: |
+      12
+  - title: { pl: Wagi nagród, en: Reward weights }
+    text:
+      pl: |
+        Hash w `reward_funcs` nadaje nagrodom nazwy, a `reward_weights` wagi w tej samej kolejności. Poprawność liczy się tu dwa razy bardziej niż
+        długość. Dziennik ma średnią każdej nagrody osobno, bez wagi, i sumę ważoną w `reward`.
+      en: |
+        The Hash in `reward_funcs` names the rewards and `reward_weights` gives their weights in the same order. Here correctness counts twice as much as
+        length. The log has the mean of each reward separately, without the weight, and the weighted sum in `reward`.
+    code: |
+      trainer = GRPOTrainer.new(
+        model: model, tokenizer: tokenizer, train_dataset: dataset,
+        reward_funcs: { correct: correct, brief: brief },
+        args: GRPOConfig.new(max_steps: 80, learning_rate: 3e-3, per_device_train_batch_size: 48, num_generations: 8,
+                             max_completion_length: 4, reward_weights: [2.0, 1.0], logging_steps: 20)
+      )
+      trainer.train
+      first, last = trainer.log_history.values_at(0, -1)
+      %w[correct brief].each { |name| puts "#{name}: #{last[:"rewards/#{name}/mean"] > first[:"rewards/#{name}/mean"]}" }
+      puts names.keys.zip(trainer.complete(names.keys.map { |name| "#{name}=" }, max_new_tokens: 4)).map { |pair| pair.join(' ') }
+    output: |
+      correct: true
+      brief: true
+      one 1
+      two 2
+      three 3
+  - title: { pl: Własna miara i brak oceny, en: Your own metric and no grade }
+    text:
+      pl: |
+        Funkcja, która wymieni `log_metric`, może zapisać w dzienniku dowolną liczbę. Zwrócone `nil` pomija nagrodę w danym wierszu: tu nie oceniamy
+        długości dla „three”. Sprawdzamy to na zwykłej ewaluacji, która niczego nie zmienia w modelu.
+      en: |
+        A function that lists `log_metric` can write any number to the log. A returned `nil` leaves the reward out for the given row: here we do not grade
+        length for "three". We check this with a plain evaluation, which changes nothing in the model.
+    code: |
+      selective = lambda do |prompts:, completion_ids:, log_metric:|
+        log_metric.call('longest', completion_ids.map(&:length).max)
+        prompts.zip(completion_ids).map { |prompt, ids| ids.length <= 2 ? 1.0 : 0.0 unless prompt == 'three=' }
+      end
+      check = GRPOTrainer.new(
+        model: model, tokenizer: tokenizer, train_dataset: dataset,
+        reward_funcs: { correct: correct, selective: selective },
+        args: GRPOConfig.new(num_generations: 8, max_completion_length: 4)
+      )
+      result = check.evaluate(dataset.first(3))
+      puts result[:eval_longest].between?(2, 4)
+      puts check.completions.count { |row| row[:selective].nil? }
+    output: |
+      true
+      8
+exercise:
+  text:
+    pl: Które ustawienie `multi_objective_aggregation` normalizuje każdą nagrodę osobno? Sprawdź, że `GRPOConfig` je przyjmuje.
+    en: Which value of `multi_objective_aggregation` normalizes each reward separately? Check that `GRPOConfig` accepts it.
+  code: |
+    puts GRPOConfig.new(multi_objective_aggregation: :normalize_then_sum).multi_objective_aggregation
+  output: |
+    normalize_then_sum

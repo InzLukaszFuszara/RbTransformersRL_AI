@@ -5,6 +5,8 @@ AllCops:
   Exclude:
     - vendor/**/*
     - pkg/**/*
+    - tutorials/node_modules/**/*
+    - tutorials/.home/**/*
 
 # Testy to długie listy przypadków.
 Metrics/ClassLength:

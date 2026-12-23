@@ -1,0 +1,77 @@
+intro:
+  pl: |
+    Tutoriale działają na Linuksie x86_64 i ARM64, na samym procesorze. Potrzebujesz Ruby 3.3 lub nowszego, kompilatora C++20, `make`, `git`,
+    `curl` i Pythona 3 z `pip`, który tylko pobiera LibTorch. Na Ubuntu 24.04 zainstaluj:
+    `sudo apt install build-essential git curl python3-pip ruby libssl-dev libyaml-dev zlib1g-dev libffi-dev`.
+    Na Windows użyj WSL 2.
+
+    Wszystkie polecenia wykonaj w jednym oknie terminala. Całość trwa kilkanaście minut i zajmuje kilka gigabajtów.
+  en: |
+    The tutorials run on Linux x86_64 and ARM64, on the processor alone. You need Ruby 3.3 or newer, a C++20 compiler, `make`, `git`, `curl`, and
+    Python 3 with `pip`, which only downloads LibTorch. On Ubuntu 24.04 install:
+    `sudo apt install build-essential git curl python3-pip ruby libssl-dev libyaml-dev zlib1g-dev libffi-dev`.
+    On Windows use WSL 2.
+
+    Run all commands in the same terminal window. Everything takes ten to twenty minutes and a few gigabytes of disk space.
+steps:
+  - title: { pl: "Ruby 3.3 lub nowszy", en: Ruby 3.3 or newer }
+    text:
+      pl: |
+        Sprawdź wersję poleceniem `ruby -v`. Jeśli masz 3.3 lub nowszą, pomiń ten krok. Ubuntu 24.04 ma starszą, więc zbuduj nowszą w katalogu
+        domowym. Ostatnie polecenie sprawia, że nowe okna terminala też jej użyją.
+      en: |
+        Check the version with `ruby -v`. If you have 3.3 or newer, skip this step. Ubuntu 24.04 has an older one, so build a newer one in your home
+        directory. The last command makes new terminal windows use it too.
+    code: |
+      git clone --depth 1 https://github.com/rbenv/ruby-build
+      ruby-build/bin/ruby-build 3.4.13 "$HOME/.local/opt/ruby"
+      export PATH="$HOME/.local/opt/ruby/bin:$PATH"
+      echo 'export PATH="$HOME/.local/opt/ruby/bin:$PATH"' >> ~/.bashrc
+  - title: { pl: Pobierz LibTorch, en: Download LibTorch }
+    text:
+      pl: |
+        LibTorch to biblioteka C++, która wykonuje obliczenia. Gemy korzystają z niej przy każdym uruchomieniu, więc nie usuwaj ani nie przenoś
+        tego katalogu.
+      en: |
+        LibTorch is the C++ library that does the computation. The gems use it every time they run, so do not delete or move this directory.
+    code: |
+      curl -fsSLO https://raw.githubusercontent.com/InzLukaszFuszara/RbTorch_AI/main/tools/libtorch_fetch.py
+      python3 -B libtorch_fetch.py {{libtorch}} "$HOME/.local/opt/libtorch"
+      export LIBTORCH="$HOME/.local/opt/libtorch/libtorch-{{libtorch}}-cpu"
+  - title: { pl: Zainstaluj RbTorch_AI, en: Install RbTorch_AI }
+    text:
+      pl: |
+        Ten gem łączy Ruby z LibTorch i kompiluje się podczas instalacji. Na czterech rdzeniach trwa to kilka minut i nic się wtedy nie
+        wypisuje. Przy pamięci mniejszej niż 8 GB zmień `-j4` na `-j1`: będzie wolniej, ale kompilator nie wyczerpie pamięci.
+      en: |
+        This gem connects Ruby with LibTorch and is compiled during installation. On four cores this takes a few minutes and prints nothing in the
+        meantime. With less than 8 GB of memory change `-j4` to `-j1`: it will be slower, but the compiler will not run out of memory.
+    code: |
+      export MAKEFLAGS="-j4"
+      gem install --user-install --no-document rbtorch_ai
+  - title: { pl: Zainstaluj RbTransformersRL_AI, en: Install RbTransformersRL_AI }
+    text:
+      pl: Gem nie jest jeszcze opublikowany na RubyGems, więc zbuduj go ze źródeł. To trwa chwilę, bo jest napisany w całości w Ruby.
+      en: The gem is not published on RubyGems yet, so build it from source. This takes a moment, because it is written entirely in Ruby.
+    code: |
+      git clone --depth 1 https://github.com/InzLukaszFuszara/RbTransformersRL_AI
+      cd RbTransformersRL_AI
+      gem build rbtransformersrl_ai.gemspec
+      gem install --user-install --no-document ./rbtransformersrl_ai-*.gem
+      cd ..
+  - title: { pl: Zainstaluj tokenizers, en: Install tokenizers }
+    text:
+      pl: |
+        Ten gem wczytuje tokenizery modeli z Hugging Face. Potrzebuje go tylko jeden tutorial średnio zaawansowany, więc możesz wrócić tu później.
+      en: |
+        This gem loads the tokenizers of Hugging Face models. Only one intermediate tutorial needs it, so you can come back here later.
+    code: |
+      gem install --user-install --no-document tokenizers
+  - title: { pl: Sprawdź instalację, en: Check the installation }
+    text:
+      pl: Tokenizer bajtowy zna 256 bajtów i 4 tokeny specjalne.
+      en: The byte tokenizer knows 256 bytes and 4 special tokens.
+    code: |
+      ruby -e 'require "rbtransformersrl_ai"; puts RbTransformersRLAI::Tokenization::ByteTokenizer.new.vocab_size'
+    output: |
+      260

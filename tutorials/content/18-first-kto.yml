@@ -1,0 +1,96 @@
+id: first-kto
+level: basic
+title: { pl: Kciuk w górę lub w dół, en: Thumbs up or down }
+summary:
+  pl: Ucz model z pojedynczych ocen „dobra” lub „zła” metodą KTO, bez par odpowiedzi.
+  en: Train a model from single "good" or "bad" ratings with KTO, without pairs of answers.
+steps:
+  - title: { pl: Pojedyncze oceny, en: Single ratings }
+    text:
+      pl: |
+        Użytkownicy rzadko porównują dwie odpowiedzi, ale chętnie klikają kciuk. KTO uczy się z takich danych: kolumna `label` ma
+        `true` dla odpowiedzi dobrej i `false` dla złej. Pytania nie muszą mieć obu ocen.
+      en: |
+        Users rarely compare two answers, but they gladly click a thumb. KTO learns from such data: the `label` column is `true` for a good answer
+        and `false` for a bad one. A question does not need both ratings.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      ratings = Dataset.new([
+        { prompt: 'Milk is', completion: ' white.', label: true },
+        { prompt: 'Milk is', completion: ' black.', label: false },
+        { prompt: 'Coal is', completion: ' black.', label: true },
+        { prompt: 'Coal is', completion: ' white.', label: false }
+      ])
+      puts ratings.count { |row| row[:label] }
+    output: |
+      2
+  - title: { pl: Model na start, en: The starting model }
+    text:
+      pl: |
+        Tak jak w DPO, najpierw uczymy model wszystkich odpowiedzi, dobrych i złych. `good` losuje 40 odpowiedzi z temperaturą 1
+        i liczy dobre. Na razie trafia ich około połowy.
+      en: |
+        As with DPO, we first teach the model all the answers, good and bad. `good` draws 40 answers at a temperature of 1 and counts the good
+        ones. For now about half of them are good.
+    code: |
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 64, num_hidden_layers: 2)
+      )
+      sft = SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: ratings.select_columns(:prompt, :completion),
+                           args: SFTConfig.new(max_steps: 120, learning_rate: 5e-3))
+      sft.train
+      good = lambda do |trained|
+        drawn = trained.complete(['Milk is'] * 40, max_new_tokens: 10, temperature: 1.0,
+                                                   generator: RbTorchAI::Generator.new(0))
+        drawn.count(' white.')
+      end
+      before = good.call(sft)
+      puts before < 30
+    output: |
+      true
+  - title: { pl: Trening KTO, en: KTO training }
+    text:
+      pl: |
+        Strata `kto` potrzebuje co najmniej dwóch wierszy w partii. `rewards/chosen` i `rewards/rejected` mówią, jak zmieniło się
+        prawdopodobieństwo odpowiedzi dobrych i złych względem modelu na starcie.
+      en: |
+        The `kto` loss needs at least two rows per batch. `rewards/chosen` and `rewards/rejected` say how the probability of good and bad answers has
+        changed relative to the starting model.
+    code: |
+      trainer = KTOTrainer.new(
+        model: model, tokenizer: tokenizer, train_dataset: ratings,
+        args: KTOConfig.new(max_steps: 80, learning_rate: 5e-4, beta: 0.5, per_device_train_batch_size: 4)
+      )
+      trainer.train
+      last = trainer.log_history.last
+      puts last[:'rewards/chosen'] > last[:'rewards/rejected']
+    output: |
+      true
+  - title: { pl: Sprawdź odpowiedzi, en: Check the answers }
+    text:
+      pl: Bez losowania model podaje dobre odpowiedzi, a przy losowaniu trafia je częściej niż przed treningiem.
+      en: Without sampling the model gives the good answers, and when sampling it gets them right more often than before training.
+    code: |
+      puts trainer.complete(['Milk is', 'Coal is'], max_new_tokens: 10)
+      puts good.call(trainer) > before
+    output: |2
+       white.
+       black.
+      true
+exercise:
+  text:
+    pl: |
+      Masz pary jak w DPO? `DataUtils.unpair_preference_dataset` zamienia je na pojedyncze oceny. Zrób to dla jednej pary i wypisz
+      oceny.
+    en: |
+      Do you have pairs as in DPO? `DataUtils.unpair_preference_dataset` turns them into single ratings. Do it for one pair and print the ratings.
+  code: |
+    pairs = Dataset.new([{ prompt: 'Sun is', chosen: ' hot.', rejected: ' cold.' }])
+    DataUtils.unpair_preference_dataset(pairs).each { |row| puts "#{row[:completion]} #{row[:label]}" }
+  output: |2
+     hot. true
+     cold. false

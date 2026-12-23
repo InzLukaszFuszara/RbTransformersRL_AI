@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require 'open3'
 require_relative 'parity_support'
 
 class PublishingTest < Minitest::Test
@@ -122,5 +123,21 @@ class PublishingTest < Minitest::Test
     card = ModelCard.new(rewards, model_name: 'm').to_s
     assert_includes card, 'SequenceClassifier'
     assert_includes card, 'reward-trainer'
+  end
+
+  # W terminalu z LC_ALL=C Ruby domyślnie czyta pliki jako US-ASCII.
+  def test_card_without_utf8_locale
+    code = <<~RUBY
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 16))
+      trainer = SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: [{ text: 'a' }])
+      puts ModelCard.new(trainer, model_name: 'm').to_s.encoding
+    RUBY
+    output, status = Open3.capture2e({ 'LC_ALL' => 'C' }, RbConfig.ruby, '-I', File.expand_path('../lib', __dir__),
+                                     '-e', code)
+    assert_predicate status, :success?, output
+    assert_equal 'UTF-8', output.strip
   end
 end

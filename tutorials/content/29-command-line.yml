@@ -1,0 +1,139 @@
+id: command-line
+level: intermediate
+title: { pl: Trening z wiersza poleceń, en: Training from the command line }
+summary:
+  pl: Uruchom trening poleceniem rbtrl, z ustawieniami w pliku YAML i własną funkcją nagrody.
+  en: Run a training with the rbtrl command, with settings in a YAML file and your own reward function.
+steps:
+  - title: { pl: Model i dane na dysku, en: Model and data on disk }
+    text:
+      pl: |
+        Polecenie `rbtrl` nie wymaga pisania programu, ale model i dane muszą leżeć na dysku. Tworzymy je tutaj, żeby tutorial był kompletny.
+
+        W terminalu wpisujesz po prostu `rbtrl sft ...`. Tutaj uruchamia je Ruby, a `Gem.bin_path` podaje ścieżkę do polecenia, więc
+        zadziała nawet wtedy, gdy katalogu gemów nie ma w `PATH`.
+      en: |
+        The `rbtrl` command does not require writing a program, but the model and the data must be on disk. We create them here so that the tutorial is
+        complete.
+
+        In a terminal you simply type `rbtrl sft ...`. Here Ruby runs it, and `Gem.bin_path` gives the path to the command, so it works even
+        when the gem directory is not in `PATH`.
+    code: |
+      require 'open3'
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                      num_hidden_layers: 1, num_attention_heads: 2)
+      ).save_pretrained('model')
+      rows = Array.new(16) { |i| { prompt: "Shelf #{i}:", completion: ' books' } }
+      File.write('shelves.jsonl', rows.map { |row| "#{JSON.generate(row)}\n" }.join)
+
+      def rbtrl(*arguments)
+        output, = Open3.capture2e(RbConfig.ruby, Gem.bin_path('rbtransformersrl_ai', 'rbtrl'), *arguments)
+        output
+      end
+      puts rbtrl('--help').lines.first
+    output: |
+      Usage: rbtrl COMMAND [--config FILE] [options]
+  - title: { pl: Pierwszy trening, en: The first training }
+    text:
+      pl: |
+        Podpolecenie wybiera metodę: `sft`, `dpo`, `kto`, `grpo`, `rloo`, `reward` lub `distillation`. Opcje nazywają się tak jak w klasach
+        ustawień. W terminalu byłoby to:
+
+        `rbtrl sft --model_name_or_path model --dataset_name shelves.jsonl --output_dir trained --max_steps 40 --learning_rate 1e-2`
+      en: |
+        The subcommand chooses the method: `sft`, `dpo`, `kto`, `grpo`, `rloo`, `reward` or `distillation`. The options have the same names as in the
+        settings classes. In a terminal it would be:
+
+        `rbtrl sft --model_name_or_path model --dataset_name shelves.jsonl --output_dir trained --max_steps 40 --learning_rate 1e-2`
+    code: |
+      log = rbtrl('sft', '--model_name_or_path', 'model', '--dataset_name', 'shelves.jsonl',
+                  '--output_dir', 'trained', '--max_steps', '40', '--learning_rate', '1e-2')
+      puts log.lines.last(2)
+      puts Dir.children('trained').sort
+    output: |
+      Training completed.
+      Model saved to trained.
+      README.md
+      config.json
+      log.jsonl
+      model.safetensors
+  - title: { pl: Ustawienia w pliku YAML, en: Settings in a YAML file }
+    text:
+      pl: |
+        Długie polecenia wygodniej trzymać w pliku, który można zapisać w repozytorium. Argumenty polecenia mają pierwszeństwo przed plikiem, więc
+        łatwo sprawdzić jedną zmianę. `test_split_size` odkłada część danych, a `use_peft` uczy tylko adapter LoRA.
+      en: |
+        It is more convenient to keep long commands in a file that you can store in a repository. Command arguments take precedence over the file, so it is
+        easy to try one change. `test_split_size` sets some data aside, and `use_peft` trains only a LoRA adapter.
+    code: |
+      File.write('sft.yaml', <<~YAML)
+        model_name_or_path: trained
+        dataset_name: shelves.jsonl
+        test_split_size: 0.25
+        eval_steps: 10
+        max_steps: 40
+        learning_rate: 1e-2
+        use_peft: true
+        output_dir: adapter
+      YAML
+      rbtrl('sft', '--config', 'sft.yaml', '--max_steps', '20')
+      puts Dir.children('adapter').sort
+      puts Dataset.load('adapter/log.jsonl').filter_map { |row| row[:step] if row[:eval_loss] }.join(' ')
+    output: |
+      README.md
+      adapter_config.json
+      adapter_model.safetensors
+      log.jsonl
+      10 20
+  - title: { pl: Własna funkcja nagrody, en: Your own reward function }
+    text:
+      pl: |
+        Dla `grpo` i `rloo` napisz funkcję w osobnym pliku i podaj go w opcji `--require`. W `--reward_funcs` wymień jej nazwę albo gotową
+        nagrodę z gema, na przykład `accuracy_reward`.
+      en: |
+        For `grpo` and `rloo` write the function in a separate file and give the file in the `--require` option. In `--reward_funcs` list its name or a
+        ready-made reward of the gem, for example `accuracy_reward`.
+    code: |
+      File.write('my_rewards.rb', <<~RUBY)
+        module MyRewards
+          def self.brevity(completion_ids:, **)
+            completion_ids.map { |ids| -ids.length }
+          end
+        end
+      RUBY
+      log = rbtrl('grpo', '--model_name_or_path', 'trained', '--dataset_name', 'shelves.jsonl', '--output_dir', 'short',
+                  '--require', 'my_rewards.rb', '--reward_funcs', 'MyRewards.brevity', '--max_steps', '4',
+                  '--num_generations', '4', '--max_completion_length', '8', '--logging_steps', '2')
+      puts log.lines.count { |line| line.include?('rewards/MyRewards.brevity/mean=') }
+      puts File.exist?('short/model.safetensors')
+    output: |
+      2
+      true
+  - title: { pl: Gdy coś pójdzie nie tak, en: When something goes wrong }
+    text:
+      pl: |
+        Literówki i brakujące pliki dają krótki komunikat zamiast śladu stosu. `rbtrl env` wypisuje wersje: dołącz je do zgłoszenia błędu.
+      en: |
+        Typos and missing files give a short message instead of a stack trace. `rbtrl env` prints versions: include them in a bug report.
+    code: |
+      puts rbtrl('stf')
+      puts rbtrl('env').lines.first.start_with?('- rbtransformersrl_ai:')
+    output: |
+      rbtrl: Unknown command stf. Expected one of sft, dpo, kto, reward, grpo, rloo, distillation, env
+      true
+exercise:
+  text:
+    pl: Wczytaj model z katalogu `trained` i sprawdź, co wpisze na półkę 7.
+    en: Load the model from the `trained` directory and check what it puts on shelf 7.
+  code: |
+    trained = Models::CausalLM.from_pretrained('trained')
+    ids = trained.generate(tokenizer.encode('Shelf 7:').ids, max_new_tokens: 10, eos_token_id: tokenizer.eos_token_id)
+    puts tokenizer.decode(ids)
+  output: |2
+     books

@@ -1,0 +1,131 @@
+id: tools-in-grpo
+level: expert
+title: { pl: Model z kalkulatorem, en: A model with a calculator }
+summary:
+  pl: Naucz model korzystać z narzędzia w GRPO własną funkcją rollout_func i maską env_mask.
+  en: Teach a model to use a tool in GRPO with your own rollout_func and env_mask.
+steps:
+  - title: { pl: Zasady gry, en: The rules of the game }
+    text:
+      pl: |
+        Model dostaje dodawanie, na przykład `3+4?`. Może od razu zgadywać cyfrę albo napisać `C`. Wtedy kalkulator dopisuje wynik, a model
+        kończy odpowiedź. Tak samo działają narzędzia w dużych modelach: ktoś przerywa pisanie, wykonuje polecenie i wkleja wynik.
+      en: |
+        The model gets an addition, for example `3+4?`. It can guess a digit right away or write `C`. Then a calculator adds the result, and the model finishes
+        the answer. Tools in large models work the same way: someone interrupts the writing, runs a command and pastes the result.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      CALL = 'C'.ord
+      sums = (1..4).to_a.product((1..4).to_a).map { |a, b| { prompt: "#{a}+#{b}?", total: (a + b).to_s } }
+      calculator = ->(prompt) { "#{prompt.scan(/\d/).sum(&:to_i)};" }
+      puts sums.size
+      puts calculator.call('3+4?')
+    output: |
+      16
+      7;
+  - title: { pl: Model na start, en: The starting model }
+    text:
+      pl: |
+        Model zna obie drogi, ale nie wie, która jest lepsza: w połowie przykładów zgaduje przypadkową cyfrę, a w połowie przepisuje wynik kalkulatora.
+        Bez tego kroku nigdy nie spróbowałby napisać `C`.
+      en: |
+        The model knows both ways but not which one is better: in half of the examples it guesses a random digit, and in half it copies the calculator's
+        result. Without this step it would never try to write `C`.
+    code: |
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 64,
+                                      num_hidden_layers: 2, num_attention_heads: 4)
+      )
+      random = Random.new(0)
+      examples = sums.flat_map do |row|
+        [{ prompt: row[:prompt], completion: random.rand(2..8).to_s },
+         { prompt: row[:prompt], completion: "C#{calculator.call(row[:prompt])}#{row[:total]}" }]
+      end
+      SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: examples,
+                     args: SFTConfig.new(max_steps: 200, learning_rate: 3e-3, per_device_train_batch_size: 32)).train
+      puts examples.size
+    output: |
+      32
+  - title: { pl: Własne generowanie, en: Your own generation }
+    text:
+      pl: |
+        `rollout_func` zastępuje pisanie odpowiedzi. Dostaje pytania, już powtórzone, i trenera, a zwraca tokeny pytań i odpowiedzi. `env_mask` ma 1 dla
+        tokenów modelu i 0 dla wklejonych przez kalkulator: model nie może być chwalony za coś, czego nie napisał.
+
+        Dodatkowa kolumna `used_tool` trafi do funkcji nagrody.
+      en: |
+        `rollout_func` replaces the writing of answers. It gets the prompts, already repeated, and the trainer, and returns the tokens of prompts and answers.
+        `env_mask` is 1 for the model's tokens and 0 for those pasted by the calculator: the model must not be praised for something it did not write.
+
+        The additional `used_tool` column will reach the reward function.
+    code: |
+      rollout = lambda do |prompts, trainer|
+        write = lambda do |rows, seed|
+          trainer.model.generate_batch(rows, max_new_tokens: 3, eos_token_id: [tokenizer.eos_token_id, CALL],
+                                             temperature: 1.0, generator: RbTorchAI::Generator.new(seed))
+        end
+        starts = prompts.map { |prompt| tokenizer.encode(prompt).ids }
+        first = write.call(starts, trainer.global_step)
+        called = first.map { |ids| ids.last == CALL }
+        pasted = prompts.zip(called).map { |prompt, tool| tool ? tokenizer.encode(calculator.call(prompt)).ids : [] }
+        finished = write.call(starts.zip(first, pasted).map(&:flatten), trainer.global_step + 1000)
+        second = finished.zip(called).map { |ids, tool| tool ? ids : [] }
+        { prompt_ids: starts,
+          completion_ids: first.zip(pasted, second).map(&:flatten),
+          env_mask: first.zip(pasted, second).map { |a, b, c| ([1] * a.length) + ([0] * b.length) + ([1] * c.length) },
+          used_tool: called }
+      end
+  - title: { pl: Nagroda i trening, en: Reward and training }
+    text:
+      pl: |
+        Nagradzamy tylko dobry wynik: ostatnia cyfra odpowiedzi musi być sumą. O kalkulatorze nagroda nic nie mówi, a jego użycie śledzimy
+        własną miarą `tool_share`. Model sam odkrywa, że narzędzie się opłaca.
+      en: |
+        We reward only the right result: the last digit of the answer must be the sum. The reward says nothing about the calculator, and we follow its use
+        with our own `tool_share` metric. The model discovers by itself that the tool pays off.
+    code: |
+      right = lambda do |completions:, total:, used_tool:, log_metric:|
+        log_metric.call('tool_share', used_tool.count(true).fdiv(used_tool.length))
+        completions.zip(total).map { |text, sum| text[-1] == sum ? 1.0 : 0.0 }
+      end
+      trainer = GRPOTrainer.new(
+        model: model, tokenizer: tokenizer, train_dataset: sums, reward_funcs: { right: right }, rollout_func: rollout,
+        args: GRPOConfig.new(max_steps: 60, learning_rate: 1e-3, per_device_train_batch_size: 64, num_generations: 8,
+                             max_completion_length: 8, logging_steps: 10)
+      )
+      trainer.train
+      first, last = trainer.log_history.values_at(0, -1)
+      puts last[:reward] > first[:reward]
+      puts last[:tool_share] > 0.9
+    output: |
+      true
+      true
+  - title: { pl: Obejrzyj rozmowy z narzędziem, en: Look at the tool use }
+    text:
+      pl: |
+        Po treningu model prawie zawsze woła kalkulator i przepisuje wynik. W `completions` widać całą odpowiedź, razem z wklejonym fragmentem.
+      en: |
+        After training the model almost always calls the calculator and copies the result. `completions` shows the whole answer, including the pasted part.
+    code: |
+      with_tool = trainer.completions.count { |row| row[:completion].match?(/\AC(\d);\1\z/) }
+      puts with_tool.fdiv(trainer.completions.length) > 0.8
+    output: |
+      true
+exercise:
+  text:
+    pl: |
+      Wywołaj `rollout` samodzielnie dla jednego pytania i sprawdź, że maska ma tyle elementów co odpowiedź, a zera przypadają na wklejone tokeny.
+    en: |
+      Call `rollout` yourself for one prompt and check that the mask has as many elements as the answer and that the zeros fall on the pasted tokens.
+  code: |
+    result = rollout.call(['2+2?'], trainer)
+    ids, mask = result[:completion_ids].first, result[:env_mask].first
+    puts ids.length == mask.length
+    puts tokenizer.decode(ids.zip(mask).filter_map { |id, own| id if own.zero? })
+  output: |
+    true
+    4;

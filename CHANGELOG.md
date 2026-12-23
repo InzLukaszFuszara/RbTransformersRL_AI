@@ -1,5 +1,11 @@
 # Dziennik zmian
 
+## Niewydane
+
+* [35 tutoriali](https://inzlukaszfuszara.github.io/RbTransformersRL_AI/) po polsku i po angielsku. Scenariusze Cucumber
+  wykonują każdy z nich.
+* Poprawka: `save_model` i wczytywanie plików z polskimi znakami działają też w terminalu bez UTF-8 (`LC_ALL=C`).
+
 ## 1.0.0
 
 * Pierwsza stabilna wersja, taka sama w działaniu jak 1.0.0.rc1. GPU jeszcze nie sprawdzono.

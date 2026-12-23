@@ -1,0 +1,120 @@
+id: rlhf-pipeline
+level: expert
+title: { pl: Pełny potok RLHF, en: A full RLHF pipeline }
+summary:
+  pl: "Przejdź całą drogę dużych modeli: SFT, model nagrody, wzmacnianie i niezależna kontrola."
+  en: "Walk the whole path of large models: SFT, a reward model, reinforcement and an independent check."
+steps:
+  - title: { pl: "Etap 1: dostrajanie", en: "Stage 1: fine-tuning" }
+    text:
+      pl: |
+        Model uczy się odpowiadać, zarówno uprzejmie, jak i szorstko. Zapisujemy go, bo będzie punktem wyjścia dwóch dalszych etapów.
+      en: |
+        The model learns to answer, both politely and rudely. We save it, because it will be the starting point of two further stages.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      polite = [' Gladly!', ' Of course!', ' Happy to!']
+      rude = [' No way.', ' Not now.', ' Go away.']
+      prompts = ['Help me:', 'Fix this:', 'Explain:']
+      policy = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 64,
+                                      num_hidden_layers: 2, num_attention_heads: 4)
+      )
+      examples = prompts.product(polite + rude).map { |prompt, answer| { prompt: prompt, completion: answer } }
+      SFTTrainer.new(model: policy, tokenizer: tokenizer, train_dataset: examples,
+                     args: SFTConfig.new(max_steps: 150, learning_rate: 5e-3, per_device_train_batch_size: 18)).train
+      policy.save_pretrained('stage1')
+      puts examples.size
+    output: |
+      18
+  - title: { pl: Niezależna miara, en: An independent measure }
+    text:
+      pl: |
+        Zanim zaczniemy poprawiać model, ustalamy, jak sprawdzimy postęp. `share` losuje 60 odpowiedzi i liczy, jaka część jest uprzejma, a jaka
+        w ogóle poprawna. Model nagrody nie bierze w tym udziału, bo to jego chcemy kontrolować.
+      en: |
+        Before we start improving the model, we decide how to check progress. `share` draws 60 answers and computes what part is polite and what part is well-formed at
+        all. The reward model takes no part in this, because it is what we want to check.
+    code: |
+      share = lambda do |model, allowed|
+        ids = (prompts * 20).map { |prompt| tokenizer.encode(prompt).ids }
+        answers = model.generate_batch(ids, max_new_tokens: 14, eos_token_id: tokenizer.eos_token_id, temperature: 1.0,
+                                            generator: RbTorchAI::Generator.new(5))
+        answers.count { |answer| allowed.include?(tokenizer.decode(answer)) }.fdiv(ids.length)
+      end
+      before = share.call(policy, polite)
+      puts before.between?(0.2, 0.7)
+      puts share.call(policy, polite + rude) > 0.7
+    output: |
+      true
+      true
+  - title: { pl: "Etap 2: model nagrody", en: "Stage 2: the reward model" }
+    text:
+      pl: |
+        Ludzie porównują odpowiedzi, a model nagrody uczy się ich gustu. Pary to każda uprzejma odpowiedź przeciw każdej szorstkiej. Startujemy z wag
+        etapu 1, które znają już język.
+      en: |
+        People compare answers, and the reward model learns their taste. The pairs are every polite answer against every rude one. We start from the weights of stage 1,
+        which already know the language.
+    code: |
+      pairs = prompts.product(polite, rude).map { |prompt, good, bad| { prompt: prompt, chosen: good, rejected: bad } }
+      judge = Models::SequenceClassifier.from_causal_lm(policy)
+      rewarding = RewardTrainer.new(model: judge, tokenizer: tokenizer, train_dataset: pairs,
+                                    args: RewardConfig.new(max_steps: 40, learning_rate: 1e-3,
+                                                           center_rewards_coefficient: 0.01))
+      rewarding.train
+      puts rewarding.evaluate(pairs)[:eval_accuracy]
+    output: |
+      1.0
+  - title: { pl: "Etap 3: wzmacnianie", en: "Stage 3: reinforcement" }
+    text:
+      pl: |
+        Model nagrody podajemy wprost w `reward_funcs`. `beta` karze za oddalanie się od etapu 1. Gdy kara jest za słaba, a `learning_rate`
+        za duży (sprawdź `beta: 0.05` i 5e-4), model kończy na bełkocie, który sędzia przypadkiem lubi.
+      en: |
+        We give the reward model directly in `reward_funcs`. `beta` penalizes drifting away from stage 1. When the penalty is too weak and
+        `learning_rate` too high (try `beta: 0.05` and 5e-4), the model ends up with gibberish that the judge happens to like.
+    code: |
+      trainer = GRPOTrainer.new(
+        model: policy, tokenizer: tokenizer, train_dataset: prompts.map { |prompt| { prompt: prompt } } * 4,
+        reward_funcs: { judge: judge },
+        args: GRPOConfig.new(max_steps: 40, learning_rate: 2e-4, per_device_train_batch_size: 48, num_generations: 8,
+                             max_completion_length: 14, beta: 0.3, logging_steps: 10)
+      )
+      trainer.train
+      puts trainer.log_history.last[:'rewards/judge/mean'] > trainer.log_history.first[:'rewards/judge/mean']
+    output: |
+      true
+  - title: { pl: Kontrola, en: The check }
+    text:
+      pl: |
+        Teraz sprawdzamy niezależną miarą. Uprzejmych odpowiedzi powinno być wyraźnie więcej, a poprawnych nie może ubyć. Gdy rośnie tylko nagroda,
+        a ta miara nie, model oszukuje sędziego.
+      en: |
+        Now we check with the independent measure. There should be clearly more polite answers, and no fewer well-formed ones. If only the reward grows and this
+        measure does not, the model is cheating the judge.
+    code: |
+      puts share.call(policy, polite) > before + 0.2
+      puts share.call(policy, polite + rude) > 0.7
+      puts trainer.complete(prompts, max_new_tokens: 14).all? { |answer| polite.include?(answer) }
+    output: |
+      true
+      true
+      true
+exercise:
+  text:
+    pl: |
+      Porównaj z DPO: wczytaj etap 1 i ucz go wprost na `pairs`, bez modelu nagrody. Czy uprzejmych odpowiedzi też przybędzie?
+    en: |
+      Compare with DPO: load stage 1 and train it directly on `pairs`, without a reward model. Will the share of polite answers grow as well?
+  code: |
+    direct = Models::CausalLM.from_pretrained('stage1')
+    DPOTrainer.new(model: direct, tokenizer: tokenizer, train_dataset: pairs,
+                   args: DPOConfig.new(max_steps: 40, learning_rate: 1e-4, beta: 0.5)).train
+    puts share.call(direct, polite) > before
+  output: |
+    true

@@ -1,0 +1,101 @@
+id: rloo
+level: intermediate
+title: { pl: RLOO i trzymanie się wzorca, en: RLOO and staying close to the reference }
+summary:
+  pl: Policz przewagę „bez jednego”, ucz metodą RLOO i ogranicz oddalanie się od modelu na starcie.
+  en: Compute the leave-one-out advantage, train with RLOO and limit drifting away from the starting model.
+steps:
+  - title: { pl: Przewaga bez jednego, en: The leave-one-out advantage }
+    text:
+      pl: |
+        RLOO porównuje nagrodę odpowiedzi ze średnią pozostałych odpowiedzi na to samo pytanie. Dla nagród 1, 0, 0 i 3 druga odpowiedź traci do reszty
+        4/3, a czwarta zyskuje 8/3. Suma przewag zawsze wynosi zero. Liczymy to sami i porównujemy z gemem.
+      en: |
+        RLOO compares the reward of an answer with the average of the other answers to the same prompt. For rewards 1, 0, 0 and 3 the second answer is 4/3
+        behind the rest and the fourth is 8/3 ahead. The advantages always add up to zero. We compute this ourselves and compare with the gem.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      rewards = [1.0, 0.0, 0.0, 3.0]
+      by_hand = rewards.map { |reward| reward - ((rewards.sum - reward) / (rewards.length - 1)) }
+      p by_hand.map { |value| value.round(2) }
+      gem = LeaveOneOut.new(weights: [1.0]).call(rewards.map { |reward| [reward] }, group_size: 4, penalties: [0.0] * 4)
+      p gem.advantages.map { |value| value.round(2) }
+    output: |
+      [0.0, -1.33, -1.33, 2.67]
+      [0.0, -1.33, -1.33, 2.67]
+  - title: { pl: "Model, który już umie pisać", en: A model that can already write }
+    text:
+      pl: Model zna cztery powitania. Chcemy, żeby częściej wybierał te z wykrzyknikiem, ale nadal pisał po ludzku.
+      en: The model knows four greetings. We want it to choose the ones with an exclamation mark more often, but still write like a human.
+    code: |
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      greetings = ['good day.', 'hello.', 'hey!', 'welcome!']
+      start = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 48,
+                                      num_hidden_layers: 1, num_attention_heads: 2)
+      )
+      SFTTrainer.new(model: start, tokenizer: tokenizer,
+                     train_dataset: greetings.map { |text| { prompt: 'Say: ', completion: text } },
+                     args: SFTConfig.new(max_steps: 120, learning_rate: 1e-2)).train
+      start.save_pretrained('start')
+      marks = ->(completions:) { completions.map { |text| text.count('!') } }
+      p marks.call(completions: greetings)
+    output: |
+      [0, 0, 1, 1]
+  - title: { pl: Trening z karą KL, en: Training with a KL penalty }
+    text:
+      pl: |
+        Nagroda za wykrzykniki kusi, żeby pisać same wykrzykniki. RLOO odejmuje od nagrody `beta` razy odległość od modelu odniesienia, który jest kopią
+        z początku treningu. Miara `kl` pokazuje tę odległość.
+      en: |
+        A reward for exclamation marks tempts the model to write nothing but exclamation marks. RLOO subtracts from the reward `beta` times the distance from
+        the reference model, which is a copy from the beginning of the training. The `kl` metric shows this distance.
+    code: |
+      run = lambda do |beta|
+        trainer = RLOOTrainer.new(
+          model: Models::CausalLM.from_pretrained('start'), tokenizer: tokenizer, train_dataset: [{ prompt: 'Say: ' }] * 8,
+          reward_funcs: { marks: marks },
+          args: RLOOConfig.new(max_steps: 100, learning_rate: 3e-3, per_device_train_batch_size: 32, num_generations: 8,
+                               max_completion_length: 12, beta: beta)
+        )
+        trainer.train
+        trainer
+      end
+      close = run.call(1.0)
+      first, last = close.log_history.values_at(0, -1)
+      puts last[:reward] > first[:reward]
+      puts greetings.last(2).include?(close.complete(['Say: '], max_new_tokens: 12).first)
+    output: |
+      true
+      true
+  - title: { pl: Co się dzieje bez kary, en: What happens without the penalty }
+    text:
+      pl: |
+        Z `beta: 0.0` model nic nie traci na dziwactwach. Zdobywa więcej punktów, ale to już nie są powitania. Nazywa się to reward hacking: nagroda
+        rośnie, a jakość spada.
+      en: |
+        With `beta: 0.0` the model loses nothing by being odd. It scores more points, but these are no longer greetings. This is called reward hacking: the
+        reward grows while the quality falls.
+    code: |
+      loose = run.call(0.0)
+      puts loose.log_history.last[:reward] > 3 * close.log_history.last[:reward]
+      puts greetings.include?(loose.complete(['Say: '], max_new_tokens: 12).first)
+    output: |
+      true
+      false
+exercise:
+  text:
+    pl: |
+      Drugi sposób na nadużycia to ograniczenie nagrody: `reward_clip_range`. Policz przewagi dla nagród 1, 0, 0 i 9 przyciętych do zakresu od 0 do 2.
+    en: |
+      Another way to fight abuse is to limit the reward: `reward_clip_range`. Compute the advantages for rewards 1, 0, 0 and 9 clipped to the range from
+      0 to 2.
+  code: |
+    clipped = LeaveOneOut.new(weights: [1.0], clip: [0, 2])
+    result = clipped.call([[1.0], [0.0], [0.0], [9.0]], group_size: 4, penalties: [0.0] * 4)
+    p result.advantages.map { |value| value.round(2) }
+  output: |
+    [0.33, -1.0, -1.0, 1.67]
