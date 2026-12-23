@@ -7,6 +7,7 @@ Needs: pip install trl==1.20.0. Nothing is downloaded.
 import json
 import shutil
 import sys
+from datetime import date
 from pathlib import Path
 
 import torch
@@ -116,8 +117,9 @@ def record_templates(out):
                 templates[path.stem][name] = render(path.read_text(encoding="utf-8"), **chat, bos_token="<s>", eos_token="</s>")
             except TemplateError as error:
                 templates[path.stem][name] = {"error": str(error)}
-    result = {"variables": VARIABLES, "snippets": [{"source": source, **render(source, [], **VARIABLES)}
-                                                   for source in SNIPPETS], "chats": CHATS, "templates": templates}
+    result = {"date": date.today().isoformat(), "variables": VARIABLES,
+              "snippets": [{"source": source, **render(source, [], **VARIABLES)}
+                           for source in SNIPPETS], "chats": CHATS, "templates": templates}
     (out / "templates.json").write_text(json.dumps(result, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
 
 

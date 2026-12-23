@@ -15,7 +15,9 @@ Hugging Face, także z adapterami LoRA. Trening można też uruchomić polecenie
 ## Instalacja
 
 Potrzebujesz Ruby 3.3 lub nowszego oraz LibTorch 2.15.0 i kompilatora C++20 dla `rbtorch_ai`
-([instrukcja](https://github.com/InzLukaszFuszara/RbTorch_AI/blob/main/BUILDING_LINUX.md)). Gem nie jest jeszcze
+([instrukcja](https://github.com/InzLukaszFuszara/RbTorch_AI/blob/main/BUILDING_LINUX.md)). Pakiet
+`ruby-full` z Ubuntu 24.04 to Ruby 3.2, za stary dla tego gema. Zainstaluj nowszy, na przykład przez
+[rbenv](https://github.com/rbenv/rbenv) lub [ruby-build](https://github.com/rbenv/ruby-build). Gem nie jest jeszcze
 opublikowany na RubyGems, więc wskaż repozytorium w pliku Gemfile:
 
 ```ruby
@@ -363,9 +365,11 @@ Na 4 rdzeniach CPU krok SFT i DPO małego modelu trwa podobnie długo jak w TRL 
 pamięci jest podobne. Generowanie jest 1,2 do 2 razy wolniejsze, bo narzut Ruby na każdą operację liczy się najbardziej
 przy małych tensorach. Pomiary: [tools/benchmark.rb](tools/benchmark.rb) i [tools/benchmark.py](tools/benchmark.py).
 
-* Sprawdzono tylko CPU i Linux x86_64. Opcja `device` istnieje, ale GPU nie testowano.
-* Wczytywania nie sprawdzono jeszcze na prawdziwych wagach z Hugging Face, tylko na losowych modelach zapisanych przez
-  Transformers.
+* Sprawdzono tylko CPU i Linux (x86_64, a testy także na ARM64). Opcja `device` istnieje, ale GPU nie testowano.
+* Prawdziwe wagi sprawdzono na CPU dla SmolLM2-135M-Instruct (Llama) i Qwen2.5-0.5B-Instruct (Qwen2). Teksty szablonów,
+  tokeny i odpowiedzi bez losowania są takie same jak w Transformers 5.27.1, a logity różnią się najwyżej o 0,00011.
+  Na tych modelach działają też krótkie treningi SFT, DPO, GRPO i LoRA. Qwen3 i pozostałych trenerów na prawdziwych
+  wagach nie sprawdzono.
 * Losowe odpowiedzi w GRPO i RLOO są inne niż w Pythonie dla tego samego `seed`. Zgodne są filtry próbkowania i generowanie
   bez losowania. Opcje vLLM i środowiska OpenEnv nie są obsługiwane.
 * Kolejność losowania danych jest inna niż w Pythonie dla tego samego `seed`.
