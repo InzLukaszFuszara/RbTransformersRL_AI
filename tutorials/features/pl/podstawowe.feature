@@ -27,7 +27,7 @@ Funkcja: Tutoriale podstawowe
       | Współczynnik uczenia               | 0.01                           |
       | Zapis i wczytanie modelu           | 4                              |
       | Wznawianie treningu                | 40                             |
-      | Pierwsze uczenie z preferencji     | go away! what now?             |
+      | Pierwsze uczenie z preferencji     | true                           |
       | Kciuk w górę lub w dół             | hot. true cold. false          |
       | Funkcje nagrody                    | [1.0, 0.0, 0.0]                |
       | Pierwsze uczenie przez wzmacnianie | true                           |

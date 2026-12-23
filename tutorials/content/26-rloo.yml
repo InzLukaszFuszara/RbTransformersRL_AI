@@ -50,23 +50,24 @@ steps:
       pl: |
         Nagroda za wykrzykniki kusi, żeby pisać same wykrzykniki. RLOO odejmuje od nagrody `beta` razy odległość od modelu odniesienia, który jest kopią
         z początku treningu. Miara `kl` pokazuje tę odległość.
+        Na starcie wykrzyknik ma co drugie powitanie, więc średnia nagroda wynosi około 0,5.
       en: |
         A reward for exclamation marks tempts the model to write nothing but exclamation marks. RLOO subtracts from the reward `beta` times the distance from
         the reference model, which is a copy from the beginning of the training. The `kl` metric shows this distance.
+        At the start every second greeting has an exclamation mark, so the average reward is about 0.5.
     code: |
       run = lambda do |beta|
         trainer = RLOOTrainer.new(
           model: Models::CausalLM.from_pretrained('start'), tokenizer: tokenizer, train_dataset: [{ prompt: 'Say: ' }] * 8,
           reward_funcs: { marks: marks },
-          args: RLOOConfig.new(max_steps: 100, learning_rate: 3e-3, per_device_train_batch_size: 32, num_generations: 8,
+          args: RLOOConfig.new(max_steps: 100, learning_rate: 2e-3, per_device_train_batch_size: 32, num_generations: 8,
                                max_completion_length: 12, beta: beta)
         )
         trainer.train
         trainer
       end
       close = run.call(1.0)
-      first, last = close.log_history.values_at(0, -1)
-      puts last[:reward] > first[:reward]
+      puts close.log_history.last[:reward] > 0.6
       puts greetings.last(2).include?(close.complete(['Say: '], max_new_tokens: 12).first)
     output: |
       true
