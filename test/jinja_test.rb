@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require 'minitest/mock'
 
 # Wyniki szablonów zapisane przez Transformers (tools/hugging_face_reference.py).
 class JinjaTest < Minitest::Test
@@ -8,6 +9,11 @@ class JinjaTest < Minitest::Test
 
   REFERENCE = JSON.parse(File.read(File.join(__dir__, 'fixtures/hugging_face/templates.json')))
   TEMPLATES = File.expand_path('../lib/rbtransformersrl_ai/chat_templates', __dir__)
+
+  # Szablony Llama 3.2 wstawiają dzisiejszą datę, więc testy używają dnia, w którym zapisano wyniki.
+  RECORDED_AT = Time.new(*REFERENCE['date'].split('-').map(&:to_i), 12)
+
+  def run(...) = Time.stub(:now, RECORDED_AT) { super }
 
   REFERENCE['snippets'].each_with_index do |snippet, index|
     define_method("test_snippet_#{index}") do

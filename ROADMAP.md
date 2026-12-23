@@ -48,8 +48,8 @@ Kryteria odbioru każdej wersji:
 * [x] Szablony rozmów Jinja z `tokenizer_config.json`, `get_training_chat_template` dla rodzin Llama 3, Qwen2,
   Qwen2.5, Qwen3, SmolLM2 i DeepSeek R1 Distill
 * [x] Typy `float16` i `bfloat16`, `gradient_checkpointing`
-* Odbiór: logity małych losowych modeli zapisanych przez Transformers są zgodne. Do zrobienia zostaje próba na
-  prawdziwych wagach z Hugging Face, które były niedostępne w środowisku prac.
+* Odbiór: logity małych losowych modeli zapisanych przez Transformers są zgodne.
+  Próba na prawdziwych wagach: zobacz 1.0.0.
 
 ### 0.5.0 — GRPO
 
@@ -89,8 +89,9 @@ Kryteria odbioru każdej wersji:
 * [x] [Tabela](docs/zgodnosc-z-trl.md) wszystkich nazw publicznych i opcji TRL z odpowiednikiem w Ruby albo powodem braku
 * [x] Pomiary szybkości i pamięci (`tools/benchmark.rb`, `tools/benchmark.py`)
 * [x] Dokumentacja RDoc (`rake rdoc`) i samouczek po [polsku](docs/samouczek.md) i [angielsku](docs/tutorial.md)
-* [ ] Testy na ARM64: zadanie jest w CI, czeka na pierwsze uruchomienie
-* [ ] Próba na GPU i na prawdziwych wagach z Hugging Face
+* [x] Testy na ARM64 w CI
+* [x] Próba na prawdziwych wagach z Hugging Face (CPU): SmolLM2-135M-Instruct i Qwen2.5-0.5B-Instruct
+* [ ] Próba na GPU: potrzebna karta NVIDIA
 
 ## Poza planem do 1.0
 

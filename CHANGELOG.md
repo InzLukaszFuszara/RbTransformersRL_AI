@@ -1,5 +1,10 @@
 # Dziennik zmian
 
+## Niewydane
+
+* Poprawka testów: szablony Llama 3.2 wstawiają dzisiejszą datę, więc testy przechodziły tylko w dniu zapisania wyników.
+* Próba na prawdziwych wagach SmolLM2 i Qwen2.5 oraz testy na ARM64.
+
 ## 1.0.0.rc1
 
 * Poprawka: pamięć tensorów jest zwalniana po każdym kroku treningu i w czasie generowania. Wcześniej Ruby sprzątał ją
