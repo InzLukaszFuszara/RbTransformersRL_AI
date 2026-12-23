@@ -1,0 +1,120 @@
+id: custom-loss
+level: expert
+title: { pl: Własna strata w trenerze, en: A custom loss in a trainer }
+summary:
+  pl: Odziedzicz po SFTTrainer, zmień funkcję straty, dodaj opcję i miarę, a potem sprawdź poprawność.
+  en: Inherit from SFTTrainer, change the loss function, add an option and a metric, and then check correctness.
+steps:
+  - title: { pl: Własna opcja, en: Your own option }
+    text:
+      pl: |
+        Zbudujemy stratę ogniskową (focal loss): tokeny, które model już zna, dostają mniejszą wagę (1 − p)^γ, więc nauka skupia się na trudnych.
+        Zaczynamy od ustawień. `option` dodaje pole z wartością domyślną, a `validate` pilnuje poprawnych wartości.
+      en: |
+        We will build a focal loss: tokens the model already knows get a smaller weight (1 − p)^γ, so learning focuses on the hard ones. We start with
+        the settings. `option` adds a field with a default value and `validate` guards against wrong values.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      class FocalConfig < SFTConfig
+        option :gamma, 2.0
+
+        private
+
+        def validate
+          super
+          raise ConfigurationError, 'gamma must not be negative' if gamma.negative?
+        end
+      end
+
+      puts FocalConfig.new.gamma
+      begin
+        FocalConfig.new(gamma: -1)
+      rescue ConfigurationError => e
+        puts e.message
+      end
+    output: |
+      2.0
+      gamma must not be negative
+  - title: { pl: Własna metoda compute_loss, en: Your own compute_loss method }
+    text:
+      pl: |
+        Trener woła `compute_loss` z Hashem tensorów i liczbą uczonych tokenów. `TokenScores` robi za nas przesunięcie etykiet i maskę.
+        `metrics.add` dopisuje miarę do dziennika. Waga jest liczona z `detach`, żeby gradient nie płynął przez nią.
+      en: |
+        The trainer calls `compute_loss` with a Hash of tensors and the number of trained tokens. `TokenScores` handles the label shift and the mask for us.
+        `metrics.add` adds a metric to the log. The weight is computed with `detach` so that no gradient flows through it.
+    code: |
+      class FocalTrainer < SFTTrainer
+        private
+
+        def compute_loss(inputs, num_items)
+          logits = model.forward(inputs[:input_ids], **inputs.slice(:attention_mask, :position_ids))
+          scores = TokenScores.new(logits, inputs[:labels])
+          weights = (1 - scores.log_probs.detach.exp).pow(args.gamma)
+          record(scores, inputs)
+          metrics.add(focal_weight: TensorUtils.masked_mean(weights, scores.mask))
+          (scores.log_probs.neg * weights).sum / (num_items || scores.mask.sum.item)
+        end
+      end
+      puts FocalTrainer.superclass
+    output: |
+      RbTransformersRLAI::SFTTrainer
+  - title: { pl: "Test: gamma równa zero", en: "Test: gamma equal to zero" }
+    text:
+      pl: |
+        Dla γ = 0 wagi są równe 1, więc wynik musi być taki jak w zwykłym SFT, aż do ostatniego kroku. Taki test wyłapuje większość błędów
+        w masce i mianowniku. Zawsze szukaj przypadku, dla którego znasz odpowiedź.
+      en: |
+        For γ = 0 the weights are 1, so the result must be the same as in plain SFT, down to the last step. Such a test catches most mistakes in the mask
+        and the denominator. Always look for a case whose answer you know.
+    code: |
+      tokenizer = Tokenization::ByteTokenizer.new
+      dataset = [{ text: 'aaaaaaaaaaaaaaaaaaaa' }, { text: 'Zebra quiz: why?' }]
+      build = lambda do |type, args|
+        RbTorchAI.manual_seed(0)
+        config = Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                               num_hidden_layers: 1, num_attention_heads: 2)
+        trainer = type.new(model: Models::CausalLM.new(config), tokenizer: tokenizer, train_dataset: dataset, args: args)
+        trainer.train
+        trainer
+      end
+      common = { max_steps: 30, learning_rate: 1e-2 }
+      plain = build.call(SFTTrainer, SFTConfig.new(**common))
+      zero = build.call(FocalTrainer, FocalConfig.new(gamma: 0.0, **common))
+      difference = plain.log_history.last[:loss] - zero.log_history.last[:loss]
+      puts difference.abs < 1e-5
+    output: |
+      true
+  - title: { pl: Zobacz działanie, en: See it work }
+    text:
+      pl: |
+        W trakcie treningu średnia waga spada, bo coraz więcej tokenów jest łatwych. Po treningu model i tak zna oba teksty. Nowa miara trafia do
+        dziennika, a więc też do plików JSONL i CSV.
+      en: |
+        During training the average weight falls, because more and more tokens are easy. After training the model still knows both texts. The new metric goes
+        to the log, and so to the JSONL and CSV files as well.
+    code: |
+      focal = build.call(FocalTrainer, FocalConfig.new(max_steps: 120, learning_rate: 1e-2))
+      weights = focal.log_history.map { |entry| entry[:focal_weight] }
+      puts weights.first > 0.5
+      puts weights.last < 0.1
+      puts focal.complete(['Zebra'], max_new_tokens: 20)
+    output: |
+      true
+      true
+       quiz: why?
+exercise:
+  text:
+    pl: |
+      Zmień stratę bez pisania własnego `compute_loss`: `loss_type: :dft` w `SFTConfig` waży tokeny ich prawdopodobieństwem. Sprawdź, czy strata na
+      początku jest mniejsza niż w zwykłym SFT.
+    en: |
+      Change the loss without writing your own `compute_loss`: `loss_type: :dft` in `SFTConfig` weights tokens by their probability. Check whether the loss at
+      the beginning is smaller than in plain SFT.
+  code: |
+    dft = build.call(SFTTrainer, SFTConfig.new(loss_type: :dft, **common))
+    puts dft.log_history.first[:loss] < plain.log_history.first[:loss]
+  output: |
+    true

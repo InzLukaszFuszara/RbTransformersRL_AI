@@ -1,0 +1,77 @@
+id: reward-functions
+level: basic
+title: { pl: Funkcje nagrody, en: Reward functions }
+summary:
+  pl: Napisz program, który ocenia odpowiedzi, i poznaj gotowe oceny z gema.
+  en: Write a program that grades answers and meet the ready-made rewards of the gem.
+steps:
+  - title: { pl: Własna funkcja, en: Your own function }
+    text:
+      pl: |
+        W uczeniu przez wzmacnianie nie podajesz wzorcowej odpowiedzi, tylko ją oceniasz. Funkcja nagrody dostaje listę odpowiedzi
+        w argumencie `completions` i zwraca po jednej liczbie na każdą. Więcej znaczy lepiej.
+      en: |
+        In reinforcement learning you do not give a model answer, you only grade answers. A reward function gets a list of answers in the
+        `completions` argument and returns one number for each. More means better.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      short = ->(completions:) { completions.map { |text| text.length <= 10 ? 1.0 : 0.0 } }
+      p short.call(completions: ['Yes.', 'Well, it depends on many things.'])
+    output: |
+      [1.0, 0.0]
+  - title: { pl: Kolumny zbioru, en: Dataset columns }
+    text:
+      pl: |
+        Funkcja może użyć dowolnej kolumny zbioru: wystarczy, że wymieni ją wśród argumentów. Tutaj kolumna `expected` podaje, jakiego
+        słowa szukamy. `nil` oznacza, że funkcja nie ocenia danej odpowiedzi.
+      en: |
+        A function can use any dataset column: it just has to list it among its arguments. Here the `expected` column says which word we are
+        looking for. `nil` means that the function does not grade the given answer.
+    code: |
+      mentions = lambda do |completions:, expected:|
+        completions.zip(expected).map { |text, word| word && (text.include?(word) ? 1.0 : 0.0) }
+      end
+      p mentions.call(completions: ['Paris is big.', 'I do not know.', 'Hello'], expected: ['Paris', 'Rome', nil])
+    output: |
+      [1.0, 0.0, nil]
+  - title: { pl: Zadania z matematyki, en: Maths problems }
+    text:
+      pl: |
+        `Rewards.accuracy_reward` porównuje wynik w `\boxed{}` z kolumną `solution`. Rozumie zapis matematyczny, więc ½ i 0,5 to dla
+        niego ta sama liczba.
+      en: |
+        `Rewards.accuracy_reward` compares the result in `\boxed{}` with the `solution` column. It understands mathematical notation, so ½ and 0.5 are
+        the same number to it.
+    code: |
+      answers = ['The result is \boxed{\frac{1}{2}}', 'It is \boxed{3}', 'I think it is 0.5']
+      p Rewards.accuracy_reward(completions: answers, solution: ['0.5', '4', '0.5'])
+    output: |
+      [1.0, 0.0, 0.0]
+  - title: { pl: Format i powtórzenia, en: Format and repetition }
+    text:
+      pl: |
+        `think_format_reward` nagradza odpowiedzi, które zaczynają się od rozumowania w `<think>`. Kara za powtórzenia patrzy na tokeny,
+        dlatego potrzebuje `completion_ids`. W treningu poda je trener.
+      en: |
+        `think_format_reward` rewards answers that start with reasoning in `<think>`. The repetition penalty looks at tokens, so it needs
+        `completion_ids`. In training the trainer provides them.
+    code: |
+      p Rewards.think_format_reward(completions: ['<think>2 and 2</think>4', '4'])
+      tokenizer = Tokenization::ByteTokenizer.new
+      ids = ['hahahaha', 'a banana'].map { |text| tokenizer.encode(text).ids }
+      penalty = Rewards.get_repetition_penalty_reward(ngram_size: 2)
+      p penalty.call(completion_ids: ids).map { |value| value.round(2) }
+    output: |
+      [1.0, 0.0]
+      [-0.71, -0.29]
+exercise:
+  text:
+    pl: Napisz nagrodę, która daje 1 za odpowiedź zaczynającą się wielką literą i kończącą się kropką.
+    en: Write a reward that gives 1 for an answer that starts with a capital letter and ends with a full stop.
+  code: |
+    sentence = ->(completions:) { completions.map { |text| text.match?(/\A[A-Z].*\.\z/m) ? 1.0 : 0.0 } }
+    p sentence.call(completions: ['Good morning.', 'good morning.', 'Good morning'])
+  output: |
+    [1.0, 0.0, 0.0]

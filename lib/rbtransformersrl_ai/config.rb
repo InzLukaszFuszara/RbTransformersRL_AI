@@ -24,7 +24,7 @@ module RbTransformersRLAI
 
       # Wczytuje ustawienia zapisane przez save.
       def load(path)
-        new(**JSON.parse(File.read(path), symbolize_names: true))
+        new(**JSON.parse(File.read(path, encoding: 'UTF-8'), symbolize_names: true))
       end
 
       private

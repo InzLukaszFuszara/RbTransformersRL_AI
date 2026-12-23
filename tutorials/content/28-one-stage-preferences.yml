@@ -1,0 +1,98 @@
+id: one-stage-preferences
+level: intermediate
+title: { pl: Preferencje bez modelu odniesienia, en: Preferences without a reference model }
+summary:
+  pl: Połącz dostrajanie i preferencje w jednym treningu metodami ORPO, CPO i SimPO.
+  en: Combine fine-tuning and preferences in one training with ORPO, CPO and SimPO.
+steps:
+  - title: { pl: Dlaczego jeden etap, en: Why one stage }
+    text:
+      pl: |
+        DPO potrzebuje wytrenowanego modelu i jego kopii w pamięci. ORPO i CPO dodają do zwykłej straty dostrajania karę za gorszą odpowiedź, więc
+        wystarczy jeden model i jeden trening, nawet od losowych wag. W TRL to metody eksperymentalne i ich opcje mogą się zmienić.
+      en: |
+        DPO needs a trained model and a copy of it in memory. ORPO and CPO add a penalty for the worse answer to the ordinary fine-tuning loss, so one
+        model and one training are enough, even from random weights. In TRL these methods are experimental and their options may change.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      pairs = [
+        { prompt: 'Lunch?', chosen: ' Soup.', rejected: ' Soap.' },
+        { prompt: 'Dinner?', chosen: ' Rice.', rejected: ' Mice.' }
+      ]
+      tokenizer = Tokenization::ByteTokenizer.new
+      config = Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 48,
+                                             num_hidden_layers: 1, num_attention_heads: 2)
+      build = lambda do |trainer, args|
+        RbTorchAI.manual_seed(0)
+        trainer.new(model: Models::CausalLM.new(config), tokenizer: tokenizer, train_dataset: pairs, args: args)
+      end
+      puts build.call(ORPOTrainer, ORPOConfig.new(max_steps: 1)).train.global_step
+    output: |
+      1
+  - title: { pl: ORPO, en: ORPO }
+    text:
+      pl: |
+        `beta` to waga części preferencyjnej. `nll_loss` w dzienniku to zwykła strata dostrajania, a `rewards/margins` przewaga lepszej odpowiedzi.
+        Obie zmieniają się w jednym treningu.
+      en: |
+        `beta` is the weight of the preference part. `nll_loss` in the log is the ordinary fine-tuning loss, and `rewards/margins` is the lead of the
+        better answer. Both change in a single training.
+    code: |
+      orpo = build.call(ORPOTrainer, ORPOConfig.new(max_steps: 120, learning_rate: 1e-2, beta: 0.2))
+      orpo.train
+      first, last = orpo.log_history.values_at(0, -1)
+      puts last[:nll_loss] < first[:nll_loss]
+      puts last[:'rewards/margins'] > first[:'rewards/margins']
+      puts orpo.complete(['Lunch?', 'Dinner?'], max_new_tokens: 10)
+    output: |
+      true
+      true
+       Soup.
+       Rice.
+  - title: { pl: CPO i SimPO, en: CPO and SimPO }
+    text:
+      pl: |
+        `CPOTrainer` ma kilka strat. `simpo` porównuje średnie prawdopodobieństwo na token, dlatego nie faworyzuje krótkich odpowiedzi. Żąda też przewagi
+        co najmniej `simpo_gamma`. `cpo_alpha` to waga zwykłej straty dostrajania: z wartością 0 zostają same preferencje.
+      en: |
+        `CPOTrainer` has several losses. `simpo` compares the average probability per token, so it does not favour short answers. It also demands a lead of at
+        least `simpo_gamma`. `cpo_alpha` is the weight of the ordinary fine-tuning loss: with a value of 0 only the preferences remain.
+    code: |
+      %i[sigmoid simpo].each do |loss|
+        cpo = build.call(CPOTrainer, CPOConfig.new(max_steps: 120, learning_rate: 1e-2, loss_type: loss))
+        cpo.train
+        puts "#{loss}:#{cpo.complete(['Lunch?', 'Dinner?'], max_new_tokens: 10).join}"
+      end
+    output: |
+      sigmoid: Soup. Rice.
+      simpo: Soup. Rice.
+  - title: { pl: Czy preferencje coś dały, en: Did the preferences help }
+    text:
+      pl: |
+        Dla porównania uczymy zwykłym SFT na samych lepszych odpowiedziach. Oba modele odpowiadają tak samo, ale tylko ORPO aktywnie obniża szanse
+        gorszej odpowiedzi. Mierzymy to tą samą miarą, uruchamiając ewaluację ORPO na obu modelach.
+      en: |
+        For comparison we train with plain SFT on the better answers only. Both models give the same answers, but only ORPO actively lowers the chances of
+        the worse answer. We measure this with the same metric by running the ORPO evaluation on both models.
+    code: |
+      RbTorchAI.manual_seed(0)
+      sft = Models::CausalLM.new(config)
+      SFTTrainer.new(model: sft, tokenizer: tokenizer,
+                     train_dataset: pairs.map { |pair| { prompt: pair[:prompt], completion: pair[:chosen] } },
+                     args: SFTConfig.new(max_steps: 120, learning_rate: 1e-2)).train
+      judge = ORPOTrainer.new(model: sft, tokenizer: tokenizer, train_dataset: pairs, args: ORPOConfig.new)
+      puts orpo.evaluate(pairs)[:'eval_logps/rejected'] < judge.evaluate(pairs)[:'eval_logps/rejected']
+    output: |
+      true
+exercise:
+  text:
+    pl: Co się stanie z `alphapo`, czyli stratą bez zwykłego dostrajania, na modelu z losowymi wagami? Sprawdź, czy poda „Soup.”.
+    en: What happens with `alphapo`, a loss without ordinary fine-tuning, on a model with random weights? Check whether it says "Soup.".
+  code: |
+    alpha = build.call(CPOTrainer, CPOConfig.new(max_steps: 120, learning_rate: 1e-2, loss_type: :alphapo))
+    alpha.train
+    puts alpha.complete(['Lunch?'], max_new_tokens: 10).first == ' Soup.'
+  output: |
+    false

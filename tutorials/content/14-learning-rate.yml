@@ -1,0 +1,93 @@
+id: learning-rate
+level: basic
+title: { pl: Współczynnik uczenia, en: The learning rate }
+summary:
+  pl: Znajdź dobrą wielkość kroku i zmieniaj ją w czasie treningu.
+  en: Find a good step size and change it during training.
+steps:
+  - title: { pl: "Za mały, dobry i za duży", en: "Too small, good and too large" }
+    text:
+      pl: |
+        `learning_rate` to najważniejsze ustawienie. Zbyt mały prawie nie zmienia modelu, a zbyt duży go psuje. Uczymy trzy
+        jednakowe modele i porównujemy końcową stratę.
+      en: |
+        `learning_rate` is the most important setting. Too small a value hardly changes the model and too large a value breaks it.
+        We train three identical models and compare the final loss.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      tokenizer = Tokenization::ByteTokenizer.new
+      config = Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                             num_hidden_layers: 1, num_attention_heads: 2)
+      texts = ['Birds fly high.', 'Fish swim deep.', 'Cats sleep a lot.']
+      train = lambda do |**options|
+        RbTorchAI.manual_seed(0)
+        trainer = SFTTrainer.new(model: Models::CausalLM.new(config), tokenizer: tokenizer,
+                                 train_dataset: texts.map { |text| { text: text } },
+                                 args: SFTConfig.new(max_steps: 60, **options))
+        trainer.train
+        trainer
+      end
+      small, good, large = [1e-5, 1e-2, 3.0].map { |rate| train.call(learning_rate: rate).log_history.last[:loss] }
+      puts good < small
+      puts good < large
+    output: |
+      true
+      true
+  - title: { pl: Harmonogram, en: The schedule }
+    text:
+      pl: |
+        Domyślnie współczynnik maleje liniowo do zera: na początku duże poprawki, na końcu drobne. Inne harmonogramy to `:cosine`,
+        `:constant` i `:constant_with_warmup`. Dziennik zapisuje bieżącą wartość.
+      en: |
+        By default the rate decreases linearly to zero: large updates at the beginning, small ones at the end. Other schedules are
+        `:cosine`, `:constant` and `:constant_with_warmup`. The log records the current value.
+    code: |
+      rates = lambda do |**options|
+        train.call(learning_rate: 1e-2, logging_steps: 20, **options).log_history.map { |row| row[:learning_rate].round(4) }
+      end
+      p rates.call
+      p rates.call(lr_scheduler_type: :cosine)
+      p rates.call(lr_scheduler_type: :constant)
+    output: |
+      [0.0068, 0.0035, 0.0002]
+      [0.0077, 0.0027, 0.0]
+      [0.01, 0.01, 0.01]
+  - title: { pl: Rozgrzewka, en: Warmup }
+    text:
+      pl: |
+        Pierwsze gradienty są przypadkowe, dlatego przy większych modelach zaczyna się od małych kroków. `warmup_steps: 40`
+        podnosi współczynnik od zera przez 40 kroków, a potem harmonogram działa jak zwykle.
+      en: |
+        The first gradients are random, so with larger models you start with small steps. `warmup_steps: 40` raises the rate from zero over
+        40 steps, and then the schedule works as usual.
+    code: |
+      p rates.call(warmup_steps: 40)
+    output: |
+      [0.0048, 0.0098, 0.0005]
+  - title: { pl: Wartości domyślne, en: Default values }
+    text:
+      pl: |
+        Domyślne współczynniki są dobrane do dużych, już wytrenowanych modeli, które łatwo zepsuć. Nasze modele zaczynają od losowych wag,
+        więc potrzebują wartości setki razy większych. Gdy strata rośnie albo jest równa NaN, zmniejsz współczynnik.
+      en: |
+        The default rates are chosen for large models that are already trained and easy to spoil. Our models start from random weights, so
+        they need values hundreds of times larger. If the loss grows or is NaN, lower the rate.
+    code: |
+      [SFTConfig, DPOConfig, GRPOConfig, RewardConfig].each do |type|
+        puts "#{type.name.split('::').last}: #{type.new.learning_rate}"
+      end
+    output: |
+      SFTConfig: 2.0e-05
+      DPOConfig: 1.0e-06
+      GRPOConfig: 1.0e-06
+      RewardConfig: 0.0001
+exercise:
+  text:
+    pl: Które z wartości 0,0001, 0,001 i 0,01 daje w 60 krokach najmniejszą stratę?
+    en: Which of the values 0.0001, 0.001 and 0.01 gives the lowest loss in 60 steps?
+  code: |
+    puts([1e-4, 1e-3, 1e-2].min_by { |rate| train.call(learning_rate: rate).log_history.last[:loss] })
+  output: |
+    0.01

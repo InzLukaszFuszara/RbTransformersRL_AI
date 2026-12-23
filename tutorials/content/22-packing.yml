@@ -1,0 +1,100 @@
+id: packing
+level: intermediate
+title: { pl: Długie i krótkie przykłady, en: Long and short examples }
+summary:
+  pl: Ogranicz długość, wybierz, co uciąć, i spakuj krótkie przykłady, żeby nie marnować obliczeń.
+  en: Limit the length, choose what to cut and pack short examples so that no computation is wasted.
+steps:
+  - title: { pl: Ile kosztuje wyrównanie, en: What padding costs }
+    text:
+      pl: |
+        W partii wszystkie wiersze muszą mieć tę samą długość, więc krótsze są dopełniane pustymi tokenami. Model je przetwarza, choć
+        niczego się z nich nie uczy. Liczymy, jaka część partii to dopełnienie.
+      en: |
+        All rows of a batch must have the same length, so the shorter ones are filled with padding tokens. The model processes them although it
+        learns nothing from them. We compute what part of the batch is padding.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      tokenizer = Tokenization::ByteTokenizer.new
+      texts = ['Hi.', 'Rain falls.', 'The sun is out today.', 'Ok.', 'We walked along the river until dark.', 'Yes!']
+      rows = texts.map { |text| tokenizer.encode(text).ids + [tokenizer.eos_token_id] }
+      batch = TensorUtils.pad(rows, padding_value: tokenizer.pad_token_id)
+      p batch.sizes
+      used = rows.sum(&:length)
+      puts "Padding: #{(100 - (100.0 * used / batch.numel)).round}%"
+    output: |
+      [6, 38]
+      Padding: 63%
+  - title: { pl: Pakowanie, en: Packing }
+    text:
+      pl: |
+        `Packing.pack_dataset` układa krótkie sekwencje obok siebie w wierszach o stałej długości. `seq_lengths` pamięta, gdzie kończy się
+        każda z nich, dzięki czemu model nie miesza ich ze sobą. Zamiast sześciu wierszy mamy dwa, z niewielką liczbą pustych miejsc.
+      en: |
+        `Packing.pack_dataset` places short sequences next to each other in rows of a fixed length. `seq_lengths` remembers where each of them ends, so
+        the model does not mix them up. Instead of six rows we have two, with little empty space.
+    code: |
+      packed = Packing.pack_dataset(Dataset.new(rows.map { |ids| { input_ids: ids } }), 48)
+      packed.each { |row| p row[:seq_lengths] }
+    output: |
+      [38, 5, 4]
+      [22, 12, 4]
+  - title: { pl: Pakowanie w treningu, en: Packing in training }
+    text:
+      pl: |
+        W trenerze wystarczy `packing: true` i `max_length`. Model uczy się tych samych zdań, a krok przetwarza mniej tokenów. Partia
+        liczy teraz spakowane wiersze, więc zwykle trzeba ją zmniejszyć.
+      en: |
+        In the trainer `packing: true` and `max_length` are enough. The model learns the same sentences while a step processes fewer tokens. The batch
+        now counts packed rows, so you usually have to make it smaller.
+    code: |
+      RbTorchAI.manual_seed(0)
+      trainer = SFTTrainer.new(
+        model: Models::CausalLM.new(Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 48,
+                                                                  num_hidden_layers: 1, num_attention_heads: 2)),
+        tokenizer: tokenizer, train_dataset: texts.map { |text| { text: text } },
+        args: SFTConfig.new(max_steps: 150, learning_rate: 1e-2, packing: true, max_length: 48)
+      )
+      puts trainer.train_dataset.size
+      trainer.train
+      puts trainer.complete(['Rain', 'We walked'], max_new_tokens: 40)
+    output: |
+      2
+       falls.
+       along the river until dark.
+  - title: { pl: Co uciąć, en: What to cut }
+    text:
+      pl: |
+        Przykłady dłuższe niż `max_length` są skracane. `:keep_start` zostawia początek, a `:keep_end` koniec. W rozmowach ważniejszy bywa
+        koniec, bo tam jest odpowiedź. Sprawdzaj, ile przykładów skracasz: ucięty przykład nie uczy modelu kończyć.
+      en: |
+        Examples longer than `max_length` are shortened. `:keep_start` keeps the beginning and `:keep_end` the end. In conversations the end is often
+        more important, because the answer is there. Check how many examples you shorten: a cut example does not teach the model to stop.
+    code: |
+      %i[keep_start keep_end].each do |mode|
+        cut = SFTTrainer.new(model: trainer.model, tokenizer: tokenizer, train_dataset: [{ text: texts[4] }],
+                             args: SFTConfig.new(max_length: 12, truncation_mode: mode))
+        puts tokenizer.decode(cut.train_dataset[0][:input_ids], skip_special_tokens: false)
+      end
+      puts rows.count { |ids| ids.length > 12 }
+    output: |
+      We walked al
+      until dark.<|endoftext|>
+      2
+exercise:
+  text:
+    pl: |
+      Strategia `:wrapped` skleja wszystkie teksty w jeden ciąg i tnie go co `seq_length` tokenów. Ile wierszy da dla długości 20
+      i jak długi będzie ostatni?
+    en: |
+      The `:wrapped` strategy joins all texts into one sequence and cuts it every `seq_length` tokens. How many rows does it give for a length of
+      20, and how long is the last one?
+  code: |
+    wrapped = Packing.pack_dataset(Dataset.new(rows.map { |ids| { input_ids: ids } }), 20, strategy: :wrapped)
+    puts wrapped.size
+    puts wrapped[wrapped.size - 1][:input_ids].length
+  output: |
+    5
+    5

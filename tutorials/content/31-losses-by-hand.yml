@@ -1,0 +1,125 @@
+id: losses-by-hand
+level: expert
+title: { pl: Straty policzone ręcznie, en: Losses computed by hand }
+summary:
+  pl: Policz stratę SFT i DPO oraz przewagi GRPO z samych logitów i porównaj je z trenerami.
+  en: Compute the SFT and DPO losses and the GRPO advantages from raw logits and compare them with the trainers.
+steps:
+  - title: { pl: Strata SFT z logitów, en: The SFT loss from logits }
+    text:
+      pl: |
+        Logity na pozycji i przewidują token i + 1. Dlatego odrzucamy ostatnią pozycję logitów i pierwszy token etykiet. Z `log_softmax` wybieramy
+        prawdopodobieństwo prawdziwego tokenu i uśredniamy z minusem. Trener liczy dokładnie to samo.
+      en: |
+        The logits at position i predict token i + 1. This is why we drop the last position of the logits and the first token of the labels. From
+        `log_softmax` we pick the probability of the true token and average with a minus sign. The trainer computes exactly the same.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                      num_hidden_layers: 1, num_attention_heads: 2)
+      )
+
+      def log_probs(model, ids)
+        input = RbTorchAI.tensor([ids])
+        scores = model.forward(input).log_softmax(-1).narrow(1, 0, ids.length - 1)
+        scores.gather(-1, input.narrow(1, 1, ids.length - 1).unsqueeze(-1)).squeeze(-1)
+      end
+
+      text = 'Losses are just numbers.'
+      ids = tokenizer.encode(text).ids + [tokenizer.eos_token_id]
+      by_hand = -log_probs(model, ids).mean.item
+      sft = SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: [{ text: text }], args: SFTConfig.new)
+      difference = sft.evaluate([{ text: text }])[:eval_loss] - by_hand
+      puts difference.abs < 1e-4
+    output: |
+      true
+  - title: { pl: Suma po odpowiedzi, en: The sum over an answer }
+    text:
+      pl: |
+        DPO potrzebuje prawdopodobieństwa całej odpowiedzi, czyli sumy logarytmów po jej tokenach, bez pytania. Odpowiedź zaczyna się na
+        pozycji równej długości pytania, a po przesunięciu o jeden token o jeden wcześniej.
+      en: |
+        DPO needs the probability of the whole answer, which is the sum of logarithms over its tokens, without the question. The answer starts at the
+        position equal to the length of the question, and one earlier after the shift by one token.
+    code: |
+      pair = { prompt: 'Sky:', chosen: ' blue', rejected: ' green' }
+      answer_score = lambda do |source, answer|
+        prompt = tokenizer.encode(pair[:prompt]).ids
+        full = prompt + tokenizer.encode(answer).ids + [tokenizer.eos_token_id]
+        start = prompt.length - 1
+        log_probs(source, full).narrow(1, start, full.length - 1 - start).sum
+      end
+      puts answer_score.call(model, pair[:chosen]).item.negative?
+    output: |
+      true
+  - title: { pl: Strata DPO, en: The DPO loss }
+    text:
+      pl: |
+        Dla każdej odpowiedzi liczymy, o ile zmieniło się jej prawdopodobieństwo względem modelu odniesienia. Strata to −log σ(β · (zmiana lepszej
+        − zmiana gorszej)). Przed treningiem model i odniesienie są takie same, więc strata wynosi −log ½ ≈ 0,693. Od tej liczby zaczyna
+        się każdy trening DPO.
+      en: |
+        For each answer we compute how much its probability has changed relative to the reference model. The loss is −log σ(β · (change of the better
+        − change of the worse)). Before training the model and the reference are the same, so the loss is −log ½ ≈ 0.693. Every DPO
+        training starts from this number.
+    code: |
+      dpo = DPOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: [pair],
+                           args: DPOConfig.new(max_steps: 10, learning_rate: 1e-3, beta: 0.5))
+      dpo_loss = lambda do
+        better, worse = pair.values_at(:chosen, :rejected).map do |answer|
+          answer_score.call(dpo.model, answer) - answer_score.call(dpo.ref_model, answer)
+        end
+        RbTorchAI.log_sigmoid((better - worse) * dpo.args.beta).neg.item
+      end
+      puts dpo_loss.call.round(3)
+      dpo.train
+      puts dpo_loss.call < 0.6
+      difference = dpo.evaluate([pair])[:eval_loss] - dpo_loss.call
+      puts difference.abs < 1e-4
+    output: |
+      0.693
+      true
+      true
+  - title: { pl: Przewagi GRPO, en: GRPO advantages }
+    text:
+      pl: |
+        GRPO nie używa samych nagród, tylko przewagi: nagroda minus średnia grupy, podzielona przez odchylenie standardowe. Gdy wszystkie odpowiedzi
+        dostały tyle samo, przewagi są zerowe i model niczego się nie uczy. Dlatego nagroda musi różnicować odpowiedzi.
+      en: |
+        GRPO does not use the rewards themselves but advantages: the reward minus the group mean, divided by the standard deviation. When all answers got the
+        same, the advantages are zero and the model learns nothing. This is why a reward must tell answers apart.
+    code: |
+      advantages = lambda do |rewards|
+        mean = rewards.sum / rewards.length
+        deviation = Math.sqrt(rewards.sum { |reward| (reward - mean)**2 } / (rewards.length - 1))
+        rewards.map { |reward| (reward - mean) / (deviation + 1e-4) }
+      end
+      rewards = [2.0, 0.0, 1.0, 5.0]
+      gem = Advantages.compute(rewards.map { |reward| [reward] }, group_size: 4, weights: [1.0]).advantages
+      p advantages.call(rewards).map { |value| value.round(3) }
+      p gem.map { |value| value.round(3) }
+      p advantages.call([3.0, 3.0, 3.0])
+    output: |
+      [0.0, -0.926, -0.463, 1.389]
+      [0.0, -0.926, -0.463, 1.389]
+      [0.0, 0.0, 0.0]
+exercise:
+  text:
+    pl: |
+      Strata `ipo` to (średnia zmiana lepszej na token − średnia zmiana gorszej na token − 1 / (2β))². Policz ją przed treningiem, gdy obie zmiany
+      wynoszą zero, dla β = 0,5 i porównaj z trenerem.
+    en: |
+      The `ipo` loss is (mean change of the better per token − mean change of the worse per token − 1 / (2β))². Compute it before training, when both
+      changes are zero, for β = 0.5 and compare with the trainer.
+  code: |
+    ipo = DPOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: [pair], args: DPOConfig.new(beta: 0.5, loss_type: :ipo))
+    puts (0 - (1 / (2 * 0.5)))**2
+    puts ipo.evaluate([pair])[:eval_loss].round(4)
+  output: |
+    1.0
+    1.0

@@ -1,0 +1,128 @@
+id: hugging-face-models
+level: intermediate
+gems: [ tokenizers ]
+title: { pl: Modele w formacie Hugging Face, en: Models in the Hugging Face format }
+summary:
+  pl: Zrozum pliki modelu, wczytaj go z jego tokenizerem i szablonem, dostrój i zapisz.
+  en: Understand the files of a model, load it with its tokenizer and template, fine-tune it and save it.
+steps:
+  - title: { pl: Tokenizer z pliku, en: A tokenizer from a file }
+    text:
+      pl: |
+        Prawdziwe modele mają plik `tokenizer.json`. Wczytuje go gem `tokenizers`. Żeby nie pobierać gigabajtów, tworzymy mały tokenizer, w którym
+        tokenem jest całe słowo. Format pliku jest ten sam co w dużych modelach.
+      en: |
+        Real models have a `tokenizer.json` file. The `tokenizers` gem loads it. To avoid downloading gigabytes, we create a small tokenizer in which a
+        whole word is a token. The file format is the same as in large models.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      specials = %w[<pad> <unk> <|im_start|> <|im_end|>]
+      words = %w[user assistant what is your name my bot who are you a small model]
+      vocabulary = (specials + ["\n"] + words).each_with_index.to_h
+      File.write('tokenizer.json', JSON.generate(
+        version: '1.0',
+        added_tokens: specials.each_with_index.map do |token, id|
+          { id: id, content: token, single_word: false, lstrip: false, rstrip: false, normalized: false, special: true }
+        end,
+        pre_tokenizer: { type: 'Split', pattern: { Regex: '\n| ' }, behavior: 'Isolated', invert: false },
+        decoder: { type: 'Fuse' },
+        model: { type: 'WordLevel', vocab: vocabulary.merge(' ' => vocabulary.size), unk_token: '<unk>' }
+      ))
+      tokenizer = Tokenization::HuggingFaceTokenizer.from_file(
+        'tokenizer.json', eos_token: '<|im_end|>', pad_token: '<pad>', chat_template: ChatTemplates::ChatML.new
+      )
+      p tokenizer.encode('my name').ids
+      puts tokenizer.vocab_size
+    output: |
+      [11, 19, 10]
+      20
+  - title: { pl: Katalog modelu, en: The model directory }
+    text:
+      pl: |
+        Tworzymy model rodziny Qwen3 i zapisujemy go razem z tokenizerem. Tak samo wygląda katalog pobrany z Hugging Face: `config.json` to budowa,
+        `model.safetensors` wagi, a `chat_template.jinja` szablon rozmowy.
+      en: |
+        We create a model of the Qwen3 family and save it together with the tokenizer. A directory downloaded from Hugging Face looks the same: `config.json`
+        is the architecture, `model.safetensors` the weights and `chat_template.jinja` the chat template.
+    code: |
+      RbTorchAI.manual_seed(0)
+      Models::CausalLM.new(
+        Models::TransformerConfig.new(model_type: 'qwen3', vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                      num_hidden_layers: 1, num_attention_heads: 2)
+      ).save_pretrained('tiny-qwen')
+      tokenizer.save_pretrained('tiny-qwen')
+      puts Dir.children('tiny-qwen').sort
+      puts JSON.parse(File.read('tiny-qwen/config.json'))['architectures']
+    output: |
+      chat_template.jinja
+      config.json
+      model.safetensors
+      tokenizer.json
+      tokenizer_config.json
+      Qwen3ForCausalLM
+  - title: { pl: Wczytaj, en: Load }
+    text:
+      pl: |
+        Od tego miejsca kod jest taki sam dla dużego modelu: wystarczy podać inny katalog. Gem obsługuje rodziny Llama, Qwen2 i Qwen3.
+        `dtype: :float32` jest najbezpieczniejszy do treningu. `:bfloat16` zajmuje o połowę mniej pamięci, ale małe poprawki wag mogą w nim ginąć.
+      en: |
+        From here on the code is the same for a large model: just give another directory. The gem supports the Llama, Qwen2 and Qwen3 families.
+        `dtype: :float32` is the safest for training. `:bfloat16` takes half the memory, but small weight updates may get lost in it.
+    code: |
+      tokenizer = Tokenization::HuggingFaceTokenizer.from_pretrained('tiny-qwen')
+      model = Models::CausalLM.from_pretrained('tiny-qwen', dtype: :float32)
+      puts model.config.model_type
+      puts tokenizer.eos_token
+      half = Models::CausalLM.from_pretrained('tiny-qwen', dtype: :bfloat16)
+      p half.parameters.first.dtype
+    output: |
+      qwen3
+      <|im_end|>
+      :bfloat16
+  - title: { pl: Dostrój na rozmowach, en: Fine-tune on conversations }
+    text:
+      pl: |
+        `gradient_checkpointing: true` zmniejsza zużycie pamięci kosztem czasu. Przy dużym modelu dodaj też `peft_config`, żeby uczyć tylko
+        adapter LoRA.
+      en: |
+        `gradient_checkpointing: true` lowers memory use at the cost of time. With a large model also add `peft_config` to train only a LoRA adapter.
+    code: |
+      chat = ->(question, answer) { { messages: [{ role: 'user', content: question }, { role: 'assistant', content: answer }] } }
+      trainer = SFTTrainer.new(
+        model: model, tokenizer: tokenizer,
+        train_dataset: [chat.call('what is your name', 'my name is bot'), chat.call('who are you', 'a small model')],
+        args: SFTConfig.new(max_steps: 80, learning_rate: 1e-2, assistant_only_loss: true, gradient_checkpointing: true)
+      )
+      trainer.train
+      puts trainer.complete([[{ role: 'user', content: 'who are you' }]], max_new_tokens: 10)
+    output: |
+      a small model
+  - title: { pl: Zapisz dla innych narzędzi, en: Save for other tools }
+    text:
+      pl: |
+        `save_model` zapisuje model, tokenizer, szablon i kartę modelu. Taki katalog wczyta też biblioteka Transformers w Pythonie.
+      en: |
+        `save_model` saves the model, tokenizer, template and model card. The Transformers library in Python can load this directory too.
+    code: |
+      trainer.save_model('tuned')
+      puts Dir.children('tuned').sort
+    output: |
+      README.md
+      chat_template.jinja
+      config.json
+      model.safetensors
+      tokenizer.json
+      tokenizer_config.json
+exercise:
+  text:
+    pl: Wypisz nazwy i kształty pierwszych trzech tensorów z pliku `tuned/model.safetensors`, posortowanych według nazwy.
+    en: Print the names and shapes of the first three tensors in `tuned/model.safetensors`, sorted by name.
+  code: |
+    weights = Safetensors.load('tuned/model.safetensors')
+    weights.sort.first(3).each { |name, tensor| puts "#{name} #{tensor.sizes}" }
+  output: |
+    lm_head.weight [20, 32]
+    model.embed_tokens.weight [20, 32]
+    model.layers.0.input_layernorm.weight [32]

@@ -12,7 +12,9 @@ module RbTransformersRLAI
     end
 
     def read
-      File.exist?(@path) ? File.foreach(@path).map { |line| JSON.parse(line, symbolize_names: true) } : []
+      return [] unless File.exist?(@path)
+
+      File.foreach(@path, encoding: 'UTF-8').map { |line| JSON.parse(line, symbolize_names: true) }
     end
 
     def write(rows)

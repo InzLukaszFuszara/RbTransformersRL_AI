@@ -33,7 +33,7 @@ module RbTransformersRLAI
 
     # Wczytuje adapter_config.json zapisany przez PEFT.
     def self.load(path)
-      values = JSON.parse(File.read(path), symbolize_names: true)
+      values = JSON.parse(File.read(path, encoding: 'UTF-8'), symbolize_names: true)
       raise ConfigurationError, "Unsupported peft_type #{values[:peft_type]}" if values[:peft_type] != 'LORA'
 
       known, other = values.partition { |name, _| options.key?(name) }.map(&:to_h)

@@ -1,0 +1,89 @@
+id: prompt-completion
+level: basic
+title: { pl: Pytania i odpowiedzi, en: Questions and answers }
+summary:
+  pl: Ucz model tylko odpowiedzi, a nie powtarzania pytań.
+  en: Teach the model only the answers, not to repeat the questions.
+steps:
+  - title: { pl: Dwie kolumny zamiast jednej, en: Two columns instead of one }
+    text:
+      pl: |
+        Gdy dane to pytania z odpowiedziami, podaj je w kolumnach `prompt` i `completion`. Strata obejmuje wtedy tylko odpowiedź.
+        Zwróć uwagę na spację na początku odpowiedzi: tekst obu kolumn jest sklejany bez niczego pomiędzy.
+      en: |
+        When your data is questions with answers, give them in the `prompt` and `completion` columns. The loss then covers only the
+        answer. Note the space at the beginning of the answers: the texts of both columns are joined with nothing in between.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      capitals = { 'Poland' => 'Warsaw', 'France' => 'Paris', 'Italy' => 'Rome', 'Spain' => 'Madrid' }
+      dataset = capitals.map { |country, city| { prompt: "Capital of #{country}:", completion: " #{city}" } }
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      config = Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 48,
+                                             num_hidden_layers: 1, num_attention_heads: 2)
+      trainer = SFTTrainer.new(
+        model: Models::CausalLM.new(config), tokenizer: tokenizer, train_dataset: dataset,
+        args: SFTConfig.new(max_steps: 120, learning_rate: 1e-2)
+      )
+  - title: { pl: "Zobacz, czego uczy się model", en: See what the model learns }
+    text:
+      pl: |
+        Trener zamienił wiersze na `input_ids` i `labels`. Etykieta −100 (`IGNORE_INDEX`) oznacza token, którego strata nie liczy:
+        tutaj cały prompt. Zostają tokeny odpowiedzi i token końca, który trener dopisał sam.
+      en: |
+        The trainer turned the rows into `input_ids` and `labels`. The label −100 (`IGNORE_INDEX`) marks a token the loss ignores:
+        here the whole prompt. What remains is the tokens of the answer and the end token, which the trainer appended by itself.
+    code: |
+      row = trainer.train_dataset[0]
+      learned = row[:labels].reject { |label| label == IGNORE_INDEX }
+      puts row[:input_ids].length
+      puts learned.length
+      puts tokenizer.decode(learned, skip_special_tokens: false)
+    output: |
+      26
+      8
+       Warsaw<|endoftext|>
+  - title: { pl: Ucz i pytaj, en: Train and ask }
+    text:
+      pl: Po treningu model zna wszystkie cztery stolice.
+      en: After training the model knows all four capitals.
+    code: |
+      trainer.train
+      questions = dataset.map { |item| item[:prompt] }
+      questions.zip(trainer.complete(questions, max_new_tokens: 10)).each { |pair| puts pair.join }
+    output: |
+      Capital of Poland: Warsaw
+      Capital of France: Paris
+      Capital of Italy: Rome
+      Capital of Spain: Madrid
+  - title: { pl: Strata z całości, en: The loss over everything }
+    text:
+      pl: |
+        `completion_only_loss: false` włącza do straty także pytanie. Ma to sens, gdy pytania też są tekstem wartym nauki.
+        Tokenów do nauki jest wtedy tyle, ile w całym wierszu.
+      en: |
+        `completion_only_loss: false` includes the question in the loss too. This makes sense when the questions are also text worth
+        learning. There are then as many tokens to learn as in the whole row.
+    code: |
+      whole = SFTTrainer.new(
+        model: Models::CausalLM.new(config), tokenizer: tokenizer, train_dataset: dataset,
+        args: SFTConfig.new(max_steps: 1, completion_only_loss: false)
+      )
+      labels = whole.train_dataset[0][:labels]
+      puts labels.count(IGNORE_INDEX)
+      puts labels.length
+    output: |
+      0
+      26
+exercise:
+  text:
+    pl: Co odpowie model na pytanie o kraj, którego nie było w danych? Sprawdź, czy będzie to jedna ze znanych stolic, czy „Lisbon”.
+    en: What does the model answer about a country that was not in the data? Check whether it says "Lisbon".
+  code: |
+    guess = trainer.complete(['Capital of Portugal:'], max_new_tokens: 10).first
+    puts guess == ' Lisbon'
+  output: |
+    false

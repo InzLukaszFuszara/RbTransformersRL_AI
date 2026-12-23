@@ -48,7 +48,7 @@ module RbTransformersRLAI
 
     # Treść pliku README.md.
     def to_s
-      template = File.read(File.join(DIRECTORY, 'model_card.jinja'))
+      template = File.read(File.join(DIRECTORY, 'model_card.jinja'), encoding: 'UTF-8')
       Jinja::Template.new(template).render(
         **@names.compact, 'card_data' => card_data, 'adapter' => @adapter, 'reward' => @reward,
                           'method' => @method.to_h.compact.transform_keys(&:to_s), 'versions' => versions,
@@ -79,7 +79,7 @@ module RbTransformersRLAI
     def citation(key)
       return unless key
 
-      @citations ||= File.read(File.join(DIRECTORY, 'citations.bib')).split(/\n\n(?=@)/)
+      @citations ||= File.read(File.join(DIRECTORY, 'citations.bib'), encoding: 'UTF-8').split(/\n\n(?=@)/)
       @citations.find { |entry| entry.start_with?(/@\w+\{#{Regexp.escape(key)},/) }.strip
     end
   end

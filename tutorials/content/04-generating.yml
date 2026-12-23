@@ -1,0 +1,96 @@
+id: generating-text
+level: basic
+title: { pl: Pisanie tekstu token po tokenie, en: Writing text token by token }
+summary:
+  pl: Zobacz, jak model dopisuje kolejne tokeny, kiedy kończy i jak odpowiadać na wiele pytań naraz.
+  en: See how the model adds tokens one by one, when it stops and how to answer many prompts at once.
+steps:
+  - title: { pl: Przygotuj wytrenowany model, en: Prepare a trained model }
+    text:
+      pl: Uczymy mały model dwóch zdań. Dalej używamy go już tylko do pisania.
+      en: We teach a small model two sentences. From then on we use it only for writing.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                      num_hidden_layers: 1, num_attention_heads: 2)
+      )
+      trainer = SFTTrainer.new(
+        model: model, tokenizer: tokenizer,
+        train_dataset: [{ text: 'Snow is white and cold.' }, { text: 'Grass is green.' }],
+        args: SFTConfig.new(max_steps: 120, learning_rate: 1e-2)
+      )
+      trainer.train
+      puts trainer.log_history.last[:loss] < 0.1
+    output: |
+      true
+  - title: { pl: Jeden token naraz, en: One token at a time }
+    text:
+      pl: |
+        Pisanie to pętla: policz oceny, weź najlepszy token, dopisz go i powtórz. `argmax` zwraca numer najlepszego tokenu
+        dla ostatniej pozycji.
+      en: |
+        Writing is a loop: compute the scores, take the best token, append it and repeat. `argmax` returns the number of the best
+        token for the last position.
+    code: |
+      ids = tokenizer.encode('Snow').ids
+      RbTorchAI::NoGradGuard.new do
+        5.times { ids << model.forward(RbTorchAI.tensor([ids]))[0][-1].argmax.item }
+      end
+      puts tokenizer.decode(ids)
+    output: |
+      Snow is w
+  - title: { pl: Metoda generate, en: The generate method }
+    text:
+      pl: |
+        `generate` robi to samo, ale szybciej, bo zapamiętuje obliczenia dla wcześniejszych tokenów. Zwraca tylko nowe tokeny.
+        Kończy po `max_new_tokens` tokenach albo po tokenie końca, jeśli go podasz. Bez niego model pisze dalej, choć zdanie już
+        się skończyło.
+      en: |
+        `generate` does the same thing but faster, because it remembers the computation for earlier tokens. It returns only the new
+        tokens. It stops after `max_new_tokens` tokens or after the end token, if you give one. Without it the model keeps writing
+        although the sentence is over.
+    code: |
+      prompt = tokenizer.encode('Snow').ids
+      short = model.generate(prompt, max_new_tokens: 9)
+      puts tokenizer.decode(short)
+      full = model.generate(prompt, max_new_tokens: 40, eos_token_id: tokenizer.eos_token_id)
+      puts tokenizer.decode(full)
+      puts full.last == tokenizer.eos_token_id
+      puts model.generate(prompt, max_new_tokens: 40).length
+    output: |2
+       is white
+       is white and cold.
+      true
+      40
+  - title: { pl: Wiele początków naraz, en: Many prompts at once }
+    text:
+      pl: |
+        `generate_batch` odpowiada na kilka początków w jednym obliczeniu, także różnej długości. Gdy masz trenera, wygodniejsza
+        jest jego metoda `complete`: przyjmuje teksty, sama zna token końca i zwraca teksty.
+      en: |
+        `generate_batch` answers several prompts in one computation, also when they have different lengths. If you have a trainer,
+        its `complete` method is more convenient: it takes texts, knows the end token by itself and returns texts.
+    code: |
+      prompts = ['Snow is', 'Grass'].map { |text| tokenizer.encode(text).ids }
+      answers = model.generate_batch(prompts, max_new_tokens: 40, eos_token_id: tokenizer.eos_token_id)
+      answers.each { |answer| puts tokenizer.decode(answer) }
+      puts trainer.complete(['Snow is', 'Grass'], max_new_tokens: 40)
+    output: |2
+       white and cold.
+       is green.
+       white and cold.
+       is green.
+exercise:
+  text:
+    pl: Ile nowych tokenów, razem z tokenem końca, potrzebuje model, żeby dokończyć „Grass”?
+    en: How many new tokens, including the end token, does the model need to finish "Grass"?
+  code: |
+    rest = model.generate(tokenizer.encode('Grass').ids, max_new_tokens: 40, eos_token_id: tokenizer.eos_token_id)
+    puts rest.length
+  output: |
+    11

@@ -24,7 +24,7 @@ module RbTransformersRLAI
     def load(directory, model:, optimizer:)
       load_model(directory, model)
       Torch.load(optimizer, File.join(directory, OPTIMIZER))
-      JSON.parse(File.read(File.join(directory, STATE)), symbolize_names: true)
+      JSON.parse(File.read(File.join(directory, STATE), encoding: 'UTF-8'), symbolize_names: true)
     end
 
     def save_model(directory, model)

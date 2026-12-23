@@ -10,6 +10,7 @@ Wersja 1.0.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `
 Hugging Face, także z adapterami LoRA. Trening można też uruchomić poleceniem `rbtrl`. Działanie sprawdzono na CPU,
 a na GPU jeszcze nie.
 
+[35 tutoriali po polsku i angielsku](https://inzlukaszfuszara.github.io/RbTransformersRL_AI/) |
 [Samouczek](docs/samouczek.md) ([English](docs/tutorial.md)) | [Zgodność z TRL](docs/zgodnosc-z-trl.md) |
 [Plan rozwoju](ROADMAP.md)
 
@@ -389,6 +390,8 @@ python3 tools/lora_reference.py test/fixtures/lora   # wymaga też pip install p
 python3 tools/math_reference.py test/fixtures/math_answers.json   # wymaga też pip install math-verify==0.9.0
 ```
 
+Strona z tutorialami i jej testy: [tutorials/README.md](tutorials/README.md).
+
 ## Licencja
 
-GPL-3.0-only, jak RbTorch_AI. Gem opiera się na kodzie TRL (Apache 2.0), patrz [NOTICE](NOTICE).
+Kod: GPL-3.0-only, jak RbTorch_AI. Teksty tutoriali: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Gem opiera się na kodzie TRL (Apache 2.0), patrz [NOTICE](NOTICE).

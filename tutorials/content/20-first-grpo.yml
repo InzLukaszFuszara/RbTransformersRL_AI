@@ -1,0 +1,95 @@
+id: first-grpo
+level: basic
+title: { pl: Pierwsze uczenie przez wzmacnianie, en: Your first reinforcement learning }
+summary:
+  pl: Pozwól modelowi próbować i nagradzaj lepsze próby metodą GRPO.
+  en: Let the model try things and reward the better attempts with GRPO.
+steps:
+  - title: { pl: Zadanie bez wzorca, en: A task without a model answer }
+    text:
+      pl: |
+        Model ma pisać jak najwięcej liter „a”. Nie pokazujemy mu żadnego przykładu, mamy tylko funkcję nagrody. Zbiór zawiera same
+        pytania, a to samo pytanie możemy powtórzyć.
+      en: |
+        The model is to write as many letters "a" as possible. We do not show it any example, we only have a reward function. The dataset contains
+        only prompts, and we can repeat the same prompt.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      letters = ->(completions:) { completions.map { |text| text.count('a') } }
+      dataset = [{ prompt: 'Write: ' }] * 4
+      p letters.call(completions: %w[banana kiwi])
+    output: |
+      [3, 0]
+  - title: { pl: Utwórz trenera, en: Create the trainer }
+    text:
+      pl: |
+        GRPO działa tak: model pisze `num_generations` odpowiedzi na jedno pytanie, funkcja je ocenia, a model uczy się tych, które
+        wypadły lepiej od średniej z grupy. `per_device_train_batch_size` liczy odpowiedzi: 32 to 4 pytania po 8 odpowiedzi.
+      en: |
+        GRPO works like this: the model writes `num_generations` answers to one prompt, the function grades them, and the model learns from those that
+        did better than the group average. `per_device_train_batch_size` counts answers: 32 is 4 prompts with 8 answers each.
+    code: |
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                      num_hidden_layers: 1, num_attention_heads: 2)
+      )
+      trainer = GRPOTrainer.new(
+        model: model, tokenizer: tokenizer, train_dataset: dataset, reward_funcs: { letters: letters },
+        args: GRPOConfig.new(max_steps: 80, learning_rate: 1e-2, per_device_train_batch_size: 32,
+                             num_generations: 8, max_completion_length: 10, logging_steps: 20)
+      )
+      puts trainer.total_steps
+    output: |
+      80
+  - title: { pl: "Obserwuj, jak rośnie nagroda", en: Watch the reward grow }
+    text:
+      pl: |
+        W GRPO patrz na `reward`, a nie na `loss`: strata nie mówi, czy jest lepiej. Najwyższa możliwa nagroda to tutaj 10, bo tyle
+        tokenów ma odpowiedź.
+      en: |
+        In GRPO watch `reward`, not `loss`: the loss does not say whether things are getting better. The highest possible reward here is 10, because
+        an answer has that many tokens.
+    code: |
+      trainer.train
+      rewards = trainer.log_history.map { |entry| entry[:reward] }
+      puts rewards.first < 5
+      puts rewards.last > 8
+    output: |
+      true
+      true
+  - title: { pl: Obejrzyj odpowiedzi, en: Look at the answers }
+    text:
+      pl: |
+        `completions` zawiera ostatnie odpowiedzi z nagrodami i przewagą nad grupą. Zawsze je czytaj: model szuka najłatwiejszej drogi
+        do nagrody i nie wie, o co naprawdę chodziło.
+      en: |
+        `completions` contains the latest answers with their rewards and their advantage over the group. Always read them: the model looks for the
+        easiest way to the reward and does not know what you really meant.
+    code: |
+      sample = trainer.completions.first
+      p sample.keys.first(2)
+      puts trainer.complete(['Write: '], max_new_tokens: 10)
+    output: |
+      [:prompt, :completion]
+      aaaaaaaaaa
+exercise:
+  text:
+    pl: |
+      Naucz nowy model kończyć jak najszybciej: nagrodą ma być ujemna długość odpowiedzi. Sprawdź, że średnia nagroda rośnie.
+    en: |
+      Teach a new model to finish as soon as possible: let the reward be the negative length of the answer. Check that the average reward grows.
+  code: |
+    brief = GRPOTrainer.new(
+      model: Models::CausalLM.new(model.config), tokenizer: tokenizer, train_dataset: dataset,
+      reward_funcs: { brevity: ->(completion_ids:) { completion_ids.map { |ids| -ids.length } } },
+      args: GRPOConfig.new(max_steps: 80, learning_rate: 1e-2, per_device_train_batch_size: 32,
+                           num_generations: 8, max_completion_length: 10, logging_steps: 20)
+    )
+    brief.train
+    puts brief.log_history.last[:reward] > brief.log_history.first[:reward]
+  output: |
+    true

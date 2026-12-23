@@ -1,0 +1,121 @@
+id: lora
+level: intermediate
+title: { pl: "LoRA: ucz mały dodatek", en: "LoRA: train a small add-on" }
+summary:
+  pl: Dostrój model, nie zmieniając jego wag, zapisz sam adapter i wpisz go do modelu.
+  en: Fine-tune a model without changing its weights, save only the adapter and merge it into the model.
+steps:
+  - title: { pl: Model bazowy, en: The base model }
+    text:
+      pl: |
+        Zaczynamy od modelu, który już coś umie, i zapisujemy go. W praktyce byłby to duży model z Hugging Face, za duży, żeby uczyć
+        wszystkie jego wagi.
+      en: |
+        We start with a model that already knows something and save it. In practice it would be a large model from Hugging Face, too large to
+        train all of its weights.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 64, num_hidden_layers: 2)
+      )
+      SFTTrainer.new(model: model, tokenizer: tokenizer,
+                     train_dataset: [{ prompt: 'The boat is', completion: ' made of wood.' }],
+                     args: SFTConfig.new(max_steps: 60, learning_rate: 5e-3)).train
+      model.save_pretrained('boat')
+
+      ask = lambda do |source|
+        ids = tokenizer.encode('The boat is').ids
+        tokenizer.decode(source.generate(ids, max_new_tokens: 20, eos_token_id: tokenizer.eos_token_id))
+      end
+      puts ask.call(model)
+      puts model.num_parameters
+    output: |2
+       made of wood.
+      164672
+  - title: { pl: Dołącz adapter i ucz, en: Attach an adapter and train }
+    text:
+      pl: |
+        `peft_config` działa w każdym trenerze. Do wskazanych warstw liniowych dokłada po dwie małe macierze i uczy tylko je. `r` to ich
+        mniejszy wymiar: większy daje więcej możliwości i większy plik. `lora_alpha` skaluje wpływ adaptera. Uczymy siódmą część
+        parametrów, a odpowiedź się zmienia.
+      en: |
+        `peft_config` works in every trainer. It adds two small matrices to each of the chosen linear layers and trains only those. `r` is their
+        smaller dimension: a larger one gives more capacity and a larger file. `lora_alpha` scales the influence of the adapter. We train a
+        seventh of the parameters, and the answer changes.
+    code: |
+      trainer = SFTTrainer.new(
+        model: model, tokenizer: tokenizer,
+        train_dataset: [{ prompt: 'The boat is', completion: ' very fast.' }],
+        args: SFTConfig.new(max_steps: 150, learning_rate: 1e-2),
+        peft_config: LoraConfig.new(r: 8, lora_alpha: 16, target_modules: 'all-linear')
+      )
+      trainer.train
+      puts model.parameters.select(&:requires_grad).sum(&:numel)
+      puts ask.call(model)
+    output: |
+      23552
+       very fast.
+  - title: { pl: Baza zostaje nietknięta, en: The base stays intact }
+    text:
+      pl: |
+        `without_adapter` wykonuje blok na samym modelu bazowym. Jeden model może więc służyć do wielu zadań: wystarczy zmieniać adaptery.
+      en: |
+        `without_adapter` runs a block on the base model alone. One model can therefore serve many tasks: you just switch adapters.
+    code: |
+      puts model.without_adapter { ask.call(model) }
+    output: |2
+       made of wood.
+  - title: { pl: Zapisz sam adapter, en: Save only the adapter }
+    text:
+      pl: |
+        `save_adapter` zapisuje sam dodatek, w formacie biblioteki PEFT. Żeby go użyć, wczytaj model bazowy i dołącz adapter metodą
+        `load_adapter`.
+      en: |
+        `save_adapter` saves the add-on alone, in the format of the PEFT library. To use it, load the base model and attach the adapter with
+        `load_adapter`.
+    code: |
+      model.save_adapter('fast-boat')
+      puts Dir.children('fast-boat').sort
+
+      restored = Models::CausalLM.from_pretrained('boat')
+      puts ask.call(restored)
+      restored.load_adapter('fast-boat')
+      puts ask.call(restored)
+    output: |
+      adapter_config.json
+      adapter_model.safetensors
+       made of wood.
+       very fast.
+  - title: { pl: Wpisz adapter do modelu, en: Merge the adapter into the model }
+    text:
+      pl: |
+        `merge_adapter` dodaje adapter do wag. Powstaje zwykły model: ma tyle samo parametrów co na początku, zapisuje się w całości
+        i nie potrzebuje adaptera.
+      en: |
+        `merge_adapter` adds the adapter to the weights. The result is an ordinary model: it has the same number of parameters as at the
+        beginning, is saved as a whole and does not need the adapter.
+    code: |
+      model.merge_adapter
+      puts model.adapters?
+      model.save_pretrained('merged-boat')
+      merged = Models::CausalLM.from_pretrained('merged-boat')
+      puts ask.call(merged)
+      puts merged.num_parameters
+    output: |
+      false
+       very fast.
+      164672
+exercise:
+  text:
+    pl: Ile parametrów miałby adapter z `r` równym 4, tylko dla warstw `q_proj` i `v_proj`? Sprawdź na nowym modelu.
+    en: How many parameters would an adapter with `r` equal to 4 have, only for the `q_proj` and `v_proj` layers? Check on a new model.
+  code: |
+    fresh = Models::CausalLM.new(model.config)
+    fresh.add_adapter(LoraConfig.new(r: 4, target_modules: %w[q_proj v_proj]))
+    puts fresh.parameters.select(&:requires_grad).sum(&:numel)
+  output: |
+    2048

@@ -61,3 +61,32 @@ jobs:
       - run: bundle exec ruby -Ilib examples/cli.rb
       - run: bundle exec rake rdoc
       - run: gem build rbtransformersrl_ai.gemspec
+
+  # Instaluje gem według strony Instalacja na czystym Ubuntu, którego Ruby 3.2 jest za stary, i wykonuje każdy tutorial.
+  tutorials:
+    name: Tutorials (Cucumber), ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    defaults:
+      run:
+        working-directory: tutorials
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: sudo apt-get update && sudo apt-get install -y ruby libssl-dev libyaml-dev zlib1g-dev libffi-dev
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: docs/index.html is up to date
+        run: git diff --exit-code --stat ../docs
+      - name: Install the gem following the Install page
+        run: npm run test:install
+      - run: npx cucumber-js

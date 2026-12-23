@@ -1,0 +1,98 @@
+id: first-training
+level: basic
+title: { pl: Pierwszy trening, en: Your first training }
+summary:
+  pl: Utwórz mały model językowy, naucz go jednego zdania i poproś o dokończenie.
+  en: Create a small language model, teach it one sentence and ask it to finish it.
+steps:
+  - title: { pl: Utwórz tokenizer i model, en: Create a tokenizer and a model }
+    text:
+      pl: |
+        Model językowy przewiduje następny token, czyli kawałek tekstu. Tokenizer zamienia tekst na numery tokenów.
+        `ByteTokenizer` nie wymaga żadnych plików, bo tokenem jest dla niego każdy bajt.
+
+        Model powstaje z losowymi wagami. `manual_seed` ustala ziarno losowania, żeby każde uruchomienie dawało ten sam wynik.
+        Ten model jest malutki, dlatego wszystko w tych tutorialach działa na zwykłym procesorze.
+      en: |
+        A language model predicts the next token, which is a piece of text. A tokenizer turns text into token numbers.
+        `ByteTokenizer` needs no files, because every byte is a token for it.
+
+        The model starts with random weights. `manual_seed` fixes the random seed so that every run gives the same result.
+        This model is tiny, so everything in these tutorials runs on an ordinary processor.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      config = Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                             num_hidden_layers: 1, num_attention_heads: 2)
+      model = Models::CausalLM.new(config)
+      puts "Parameters: #{model.num_parameters}"
+    output: |
+      Parameters: 33120
+  - title: { pl: Przygotuj trening, en: Prepare the training }
+    text:
+      pl: |
+        `SFTTrainer` uczy model naśladować podane teksty. To dostrajanie nadzorowane, po angielsku supervised fine-tuning.
+        Zbiór danych to tablica Hashy, a kolumna `text` oznacza zwykły tekst.
+
+        `max_steps` to liczba poprawek wag, a `learning_rate` ich wielkość. Metoda `complete` dopisuje ciąg dalszy
+        do podanych początków. Przed treningiem model nie zna zdania.
+      en: |
+        `SFTTrainer` teaches the model to imitate the texts you give it. This is supervised fine-tuning. The dataset is an
+        array of Hashes, and the `text` column means plain text.
+
+        `max_steps` is the number of weight updates and `learning_rate` is their size. The `complete` method continues the
+        beginnings you give it. Before training the model does not know the sentence.
+    code: |
+      trainer = SFTTrainer.new(
+        model: model, tokenizer: tokenizer,
+        train_dataset: [{ text: 'The cat sat on the mat.' }],
+        args: SFTConfig.new(max_steps: 80, learning_rate: 1e-2)
+      )
+      answer = trainer.complete(['The cat'], max_new_tokens: 30).first
+      puts answer == ' sat on the mat.'
+    output: |
+      false
+  - title: { pl: Ucz model, en: Train the model }
+    text:
+      pl: |
+        `train` wykonuje cały trening. Strata (`loss`) mówi, jak bardzo model myli się w przewidywaniu kolejnych tokenów:
+        im bliżej zera, tym lepiej. Trener zapisuje ją co 10 kroków w `log_history`.
+      en: |
+        `train` runs the whole training. The loss says how wrong the model is when it predicts the next tokens: the closer to
+        zero, the better. The trainer records it every 10 steps in `log_history`.
+    code: |
+      trainer.train
+      losses = trainer.log_history.map { |entry| entry[:loss] }
+      puts "Entries: #{losses.length}"
+      puts "First loss above 2: #{losses.first > 2}"
+      puts "Last loss below 0.1: #{losses.last < 0.1}"
+    output: |
+      Entries: 8
+      First loss above 2: true
+      Last loss below 0.1: true
+  - title: { pl: Zapytaj ponownie, en: Ask again }
+    text:
+      pl: Teraz model kończy zdanie tak, jak w danych, i sam wie, kiedy przestać.
+      en: Now the model finishes the sentence as in the data, and it knows by itself when to stop.
+    code: |
+      puts trainer.complete(['The cat'], max_new_tokens: 30)
+    output: |2
+       sat on the mat.
+exercise:
+  text:
+    pl: Naucz nowy model dwóch zdań, o kocie i o psie, i sprawdź oba początki naraz.
+    en: Teach a new model two sentences, one about a cat and one about a dog, and check both beginnings at once.
+  code: |
+    pets = SFTTrainer.new(
+      model: Models::CausalLM.new(config), tokenizer: tokenizer,
+      train_dataset: [{ text: 'The cat sat on the mat.' }, { text: 'The dog ran home.' }],
+      args: SFTConfig.new(max_steps: 120, learning_rate: 1e-2)
+    )
+    pets.train
+    puts pets.complete(['The cat', 'The dog'], max_new_tokens: 30)
+  output: |2
+     sat on the mat.
+     ran home.

@@ -1,0 +1,96 @@
+id: conversations
+level: basic
+title: { pl: Rozmowy i szablon, en: Conversations and the template }
+summary:
+  pl: Zapisz rozmowę jako wiadomości z rolami i zobacz, jaki tekst dostaje model.
+  en: Write a conversation as messages with roles and see what text the model receives.
+steps:
+  - title: { pl: Wiadomości z rolami, en: Messages with roles }
+    text:
+      pl: |
+        Rozmowa to lista wiadomości z polami `role` i `content`. Rola `system` ustala zasady, `user` pyta, a `assistant` to
+        odpowiedzi modelu. `DataUtils.conversational?` mówi, czy trener potraktuje wiersz jako rozmowę.
+      en: |
+        A conversation is a list of messages with the `role` and `content` fields. The `system` role sets the rules, `user` asks and
+        `assistant` is the model's answers. `DataUtils.conversational?` says whether a trainer will treat the row as a conversation.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      messages = [
+        { role: 'system', content: 'Answer briefly.' },
+        { role: 'user', content: 'Is water wet?' },
+        { role: 'assistant', content: 'Yes.' }
+      ]
+      puts DataUtils.conversational?({ messages: messages })
+      puts DataUtils.conversational?({ text: 'Is water wet?' })
+    output: |
+      true
+      false
+  - title: { pl: Szablon rozmowy, en: The chat template }
+    text:
+      pl: |
+        Model zna tylko tekst, więc szablon zamienia wiadomości na jeden napis z tokenami specjalnymi. Tokenizer bajtowy używa
+        formatu ChatML. Modele z Hugging Face mają własne szablony i gem wczytuje je razem z tokenizerem.
+      en: |
+        The model knows only text, so a template turns the messages into one string with special tokens. The byte tokenizer uses the
+        ChatML format. Models from Hugging Face have their own templates, and the gem loads them together with the tokenizer.
+    code: |
+      tokenizer = Tokenization::ByteTokenizer.new
+      puts tokenizer.apply_chat_template(messages)
+    output: |
+      <|im_start|>system
+      Answer briefly.<|im_end|>
+      <|im_start|>user
+      Is water wet?<|im_end|>
+      <|im_start|>assistant
+      Yes.<|im_end|>
+  - title: { pl: Miejsce na odpowiedź, en: A place for the answer }
+    text:
+      pl: |
+        Gdy model ma odpowiedzieć, tekst musi kończyć się nagłówkiem asystenta. Dopisuje go `add_generation_prompt: true`.
+        Bez niego model mógłby zacząć pisać kolejne pytanie. Trenery i metoda `complete` robią to same.
+      en: |
+        When the model is supposed to answer, the text must end with the assistant header. `add_generation_prompt: true` adds it.
+        Without it the model might start writing another question. Trainers and the `complete` method do this by themselves.
+    code: |
+      puts tokenizer.apply_chat_template(messages.first(2), add_generation_prompt: true)
+    output: |
+      <|im_start|>system
+      Answer briefly.<|im_end|>
+      <|im_start|>user
+      Is water wet?<|im_end|>
+      <|im_start|>assistant
+  - title: { pl: Które tokeny napisał asystent, en: Which tokens the assistant wrote }
+    text:
+      pl: |
+        `encode_chat` zwraca tokeny i maskę: 1 dla tokenów asystenta, 0 dla reszty. Dzięki masce można uczyć model tylko jego
+        wypowiedzi, razem z tokenem, który je kończy.
+      en: |
+        `encode_chat` returns the tokens and a mask: 1 for the assistant's tokens and 0 for the rest. Thanks to the mask you can
+        train the model only on its own messages, together with the token that ends them.
+    code: |
+      encoded = tokenizer.encode_chat(messages)
+      ids, mask = encoded.values_at(:input_ids, :assistant_masks)
+      spoken = ids.zip(mask).filter_map { |id, own| id if own == 1 }
+      puts tokenizer.decode(spoken, skip_special_tokens: false)
+      puts "#{spoken.length} of #{ids.length} tokens"
+    output: |
+      Yes.<|im_end|>
+      5 of 63 tokens
+exercise:
+  text:
+    pl: |
+      Niektóre zbiory mają kolumnę `conversations` z polami `from` i `value`. Zamień taki wiersz metodą
+      `DataUtils.maybe_convert_to_chatml` i wypisz nazwę kolumny oraz treść pierwszej wiadomości.
+    en: |
+      Some datasets have a `conversations` column with the `from` and `value` fields. Convert such a row with
+      `DataUtils.maybe_convert_to_chatml` and print the column name and the content of the first message.
+  code: |
+    old = { conversations: [{ from: 'user', value: 'Hello!' }, { from: 'assistant', value: 'Hi!' }] }
+    converted = DataUtils.maybe_convert_to_chatml(old)
+    p converted.keys
+    puts converted[:messages].first[:content]
+  output: |
+    [:messages]
+    Hello!

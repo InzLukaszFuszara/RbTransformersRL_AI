@@ -1,0 +1,86 @@
+id: text-as-tokens
+level: basic
+title: { pl: Tekst jako tokeny, en: Text as tokens }
+summary:
+  pl: Zamień tekst na numery i z powrotem, policz tokeny i poznaj tokeny specjalne.
+  en: Turn text into numbers and back, count tokens and meet the special tokens.
+steps:
+  - title: { pl: Od tekstu do numerów, en: From text to numbers }
+    text:
+      pl: |
+        Model nie widzi liter, tylko numery tokenów. `encode` zwraca je w polu `ids`, a `decode` zamienia je z powrotem na
+        tekst. W tokenizerze bajtowym numer litery to jej kod w UTF-8, dlatego „C” ma numer 67.
+      en: |
+        The model does not see letters, only token numbers. `encode` returns them in the `ids` field and `decode` turns them back
+        into text. In the byte tokenizer the number of a letter is its UTF-8 code, so "C" is number 67.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      tokenizer = Tokenization::ByteTokenizer.new
+      ids = tokenizer.encode('Cat').ids
+      p ids
+      puts tokenizer.decode(ids)
+    output: |
+      [67, 97, 116]
+      Cat
+  - title: { pl: Liczba tokenów to nie liczba liter, en: Tokens are not letters }
+    text:
+      pl: |
+        Polskie litery ze znakami zajmują w UTF-8 dwa bajty, więc też dwa tokeny. Od liczby tokenów zależą pamięć i czas
+        treningu. Prawdziwe tokenizery łączą częste grupy liter w jeden token, przez co tekst jest krótszy.
+      en: |
+        Polish letters with diacritics take two bytes in UTF-8, so they are two tokens as well. Memory and training time depend
+        on the number of tokens. Real tokenizers merge common groups of letters into one token, which makes the text shorter.
+    code: |
+      %w[bone kość].each do |word|
+        puts "#{word}: #{word.length} letters, #{tokenizer.encode(word).ids.length} tokens"
+      end
+    output: |
+      bone: 4 letters, 4 tokens
+      kość: 4 letters, 6 tokens
+  - title: { pl: Tokeny specjalne, en: Special tokens }
+    text:
+      pl: |
+        Za 256 bajtami są tokeny, które nie są zwykłym tekstem. `eos_token` oznacza koniec tekstu: trener sam dopisuje go do
+        przykładów, dzięki czemu model uczy się kończyć. `pad_token` wyrównuje długość krótszych przykładów w partii.
+        Dwa ostatnie zaznaczają początek i koniec wypowiedzi w rozmowie.
+      en: |
+        After the 256 bytes there are tokens that are not ordinary text. `eos_token` marks the end of a text: the trainer appends
+        it to the examples, and this is how the model learns to stop. `pad_token` evens out the length of shorter examples in a batch.
+        The last two mark the beginning and the end of a message in a conversation.
+    code: |
+      tokenizer.special_tokens.each { |name, id| puts "#{id} #{name}" }
+      puts tokenizer.vocab_size
+      p tokenizer.encode("Hi#{tokenizer.eos_token}").ids
+    output: |
+      256 <|pad|>
+      257 <|endoftext|>
+      258 <|im_start|>
+      259 <|im_end|>
+      260
+      [72, 105, 257]
+  - title: { pl: Odczytaj odpowiedź modelu, en: Read a model's answer }
+    text:
+      pl: |
+        `decode` domyślnie pomija tokeny specjalne, bo czytelnik ich nie potrzebuje. Przy szukaniu błędów warto je zobaczyć:
+        służy do tego `skip_special_tokens: false`.
+      en: |
+        By default `decode` leaves out special tokens, because the reader does not need them. When you look for mistakes it is worth
+        seeing them: use `skip_special_tokens: false`.
+    code: |
+      answer = [89, 101, 115, tokenizer.eos_token_id]
+      puts tokenizer.decode(answer)
+      puts tokenizer.decode(answer, skip_special_tokens: false)
+    output: |
+      Yes
+      Yes<|endoftext|>
+exercise:
+  text:
+    pl: "Które z tych słów ma najwięcej tokenów: „water”, „źródło”, „żółć”?"
+    en: "Which of these words has the most tokens: \"water\", \"źródło\", \"żółć\"?"
+  code: |
+    words = %w[water źródło żółć]
+    puts words.max_by { |word| tokenizer.encode(word).ids.length }
+  output: |
+    źródło

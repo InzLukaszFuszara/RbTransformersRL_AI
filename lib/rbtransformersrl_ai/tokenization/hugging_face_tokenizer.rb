@@ -24,7 +24,7 @@ module RbTransformersRLAI
         # Wczytuje tokenizer, tokeny specjalne i szablon rozmowy z katalogu modelu Hugging Face.
         # Argumenty options zastępują wartości z plików.
         def from_pretrained(directory, **)
-          settings = JSON.parse(File.read(File.join(directory, SETTINGS_FILE)))
+          settings = JSON.parse(File.read(File.join(directory, SETTINGS_FILE), encoding: 'UTF-8'))
           tokens = settings.select { |name, value| name.end_with?('_token') && value }
           tokens = tokens.to_h { |name, value| [name.to_sym, value.is_a?(Hash) ? value['content'] : value] }
           tokens = tokens.select { |_, value| value.is_a?(String) }
@@ -39,7 +39,7 @@ module RbTransformersRLAI
         # Nowsze zapisy mają szablon w osobnym pliku, a starsze w ustawieniach, czasem jako listę nazwanych.
         def template_source(directory, settings)
           file = File.join(directory, TEMPLATE_FILE)
-          return File.read(file) if File.file?(file)
+          return File.read(file, encoding: 'UTF-8') if File.file?(file)
 
           source = settings['chat_template']
           return source unless source.is_a?(Array)

@@ -14,9 +14,9 @@ module RbTransformersRLAI
     # i DeepSeek R1 Distill gem ma gotowe wersje z TRL, a inne bez tych bloków zgłaszają ConfigurationError.
     def self.training_template(source)
       stored = Dir.glob(File.join(DIRECTORY, '*_training.jinja')).find do |path|
-        File.read(path.sub('_training.jinja', '.jinja')).chomp == source.chomp
+        File.read(path.sub('_training.jinja', '.jinja'), encoding: 'UTF-8').chomp == source.chomp
       end
-      return File.read(stored) if stored
+      return File.read(stored, encoding: 'UTF-8') if stored
       return if source.match?(Jinja::Template::GENERATION)
 
       raise ConfigurationError, 'The chat template has no {% generation %} blocks and no training version is known. ' \

@@ -1,0 +1,119 @@
+id: training-log
+level: basic
+title: { pl: Dziennik treningu, en: The training log }
+summary:
+  pl: Śledź stratę na ekranie, zapisz ją do plików i napisz własne wywołanie zwrotne.
+  en: Follow the loss on the screen, save it to files and write your own callback.
+steps:
+  - title: { pl: Wpisy w pamięci, en: Entries in memory }
+    text:
+      pl: |
+        `log_history` to lista Hashy, po jednym co `logging_steps` kroków. `loss` to średnia strata, `mean_token_accuracy` udział
+        odgadniętych tokenów, a `num_tokens` liczba tokenów, na których model już się uczył.
+      en: |
+        `log_history` is a list of Hashes, one for every `logging_steps` steps. `loss` is the average loss, `mean_token_accuracy` the
+        share of guessed tokens, and `num_tokens` the number of tokens the model has been trained on so far.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      config = Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 32,
+                                             num_hidden_layers: 1, num_attention_heads: 2)
+      build = lambda do |callbacks|
+        SFTTrainer.new(model: Models::CausalLM.new(config), tokenizer: tokenizer, callbacks: callbacks,
+                       train_dataset: [{ text: 'Ruby is a gem.' }],
+                       args: SFTConfig.new(max_steps: 60, learning_rate: 1e-2, logging_steps: 20, output_dir: 'run'))
+      end
+      trainer = build.call([])
+      trainer.train
+      puts trainer.log_history.map { |entry| entry[:step] }.join(' ')
+      puts trainer.log_history.last[:num_tokens]
+      puts trainer.log_history.last[:mean_token_accuracy].round(1)
+    output: |
+      20 40 60
+      900
+      1.0
+  - title: { pl: Pliki dziennika, en: Log files }
+    text:
+      pl: |
+        Wywołania zwrotne (callbacks) to obiekty, które trener zawiadamia o postępie. `JsonlLogCallback` i `CsvLogCallback`
+        zapisują dziennik w katalogu `output_dir`. Plik CSV otworzysz w arkuszu i zrobisz z niego wykres.
+        `PrintCallback` wypisuje wpisy na ekranie.
+      en: |
+        Callbacks are objects that the trainer notifies about its progress. `JsonlLogCallback` and `CsvLogCallback` save the log in the
+        `output_dir` directory. You can open the CSV file in a spreadsheet and make a chart from it. `PrintCallback` prints the
+        entries on the screen.
+    code: |
+      build.call([JsonlLogCallback.new, CsvLogCallback.new]).train
+      puts Dir.glob('log.*', base: 'run').sort
+      saved = Dataset.load('run/log.jsonl')
+      puts saved.size
+      puts Dataset.load('run/log.csv').first[:step]
+    output: |
+      log.csv
+      log.jsonl
+      3
+      20
+  - title: { pl: Własne wywołanie zwrotne, en: Your own callback }
+    text:
+      pl: |
+        Odziedzicz po `Callback` i napisz tylko potrzebne metody. `on_log` dostaje trenera i wpis, a `on_step_end` działa po każdym
+        kroku. Tutaj zapamiętujemy pierwszy krok, w którym strata spadła poniżej progu.
+      en: |
+        Inherit from `Callback` and write only the methods you need. `on_log` gets the trainer and the entry, and `on_step_end` runs after
+        every step. Here we remember the first step at which the loss fell below a threshold.
+    code: |
+      class ThresholdCallback < Callback
+        attr_reader :reached
+
+        def initialize(threshold)
+          super()
+          @threshold = threshold
+        end
+
+        def on_log(trainer, entry)
+          @reached ||= trainer.global_step if entry[:loss] < @threshold
+        end
+      end
+
+      watcher = ThresholdCallback.new(1.0)
+      build.call([watcher]).train
+      puts [40, 60].include?(watcher.reached)
+    output: |
+      true
+  - title: { pl: Podglądaj odpowiedzi, en: Watch the answers }
+    text:
+      pl: |
+        Liczby nie mówią wszystkiego. `LogCompletionsCallback` co `freq` kroków prosi model o dokończenie tych samych tekstów
+        i zapisuje odpowiedzi w `completions.jsonl`. Widać wtedy, jak tekst się poprawia.
+      en: |
+        Numbers do not tell everything. `LogCompletionsCallback` asks the model to finish the same texts every `freq` steps and saves the
+        answers in `completions.jsonl`. You can then see how the text improves.
+    code: |
+      samples = LogCompletionsCallback.new(prompts: ['Ruby'], freq: 20, max_new_tokens: 20)
+      build.call([samples]).train
+      puts samples.table.map { |row| row[:step] }.join(' ')
+      puts samples.table.last[:completion]
+    output: |
+      20 40 60
+       is a gem.
+exercise:
+  text:
+    pl: Napisz wywołanie zwrotne, które liczy wykonane kroki.
+    en: Write a callback that counts the steps performed.
+  code: |
+    class StepCounter < Callback
+      attr_reader :count
+
+      def on_step_end(_trainer)
+        @count = @count.to_i + 1
+      end
+    end
+
+    counter = StepCounter.new
+    build.call([counter]).train
+    puts counter.count
+  output: |
+    60

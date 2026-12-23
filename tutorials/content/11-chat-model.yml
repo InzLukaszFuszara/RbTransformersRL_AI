@@ -1,0 +1,90 @@
+id: chat-model
+level: basic
+title: { pl: "Model, który rozmawia", en: A model that chats }
+summary:
+  pl: Naucz model odpowiadać na wiadomości i prowadzić krótką rozmowę.
+  en: Teach a model to answer messages and hold a short conversation.
+steps:
+  - title: { pl: Dane z rozmowami, en: Conversation data }
+    text:
+      pl: |
+        Kolumna `messages` zawiera całą rozmowę. Trener sam użyje szablonu. Ostatni przykład ma dwie tury: drugie pytanie
+        ma sens tylko razem z pierwszym.
+      en: |
+        The `messages` column contains a whole conversation. The trainer applies the template by itself. The last example has two
+        turns: the second question makes sense only together with the first one.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      chat = ->(*texts) { texts.each_with_index.map { |text, i| { role: i.even? ? 'user' : 'assistant', content: text } } }
+      dataset = [
+        { messages: chat.call('Hello', 'Hi! How can I help?') },
+        { messages: chat.call('What is Ruby?', 'A programming language.') },
+        { messages: chat.call('Name a color', 'Red.', 'Another one', 'Blue.') }
+      ]
+      puts dataset.last[:messages].length
+    output: |
+      4
+  - title: { pl: Ucz tylko odpowiedzi asystenta, en: Train only on the assistant }
+    text:
+      pl: |
+        `assistant_only_loss: true` liczy stratę tylko z tokenów asystenta, we wszystkich turach. Model nie uczy się wtedy
+        pisać pytań za użytkownika.
+      en: |
+        `assistant_only_loss: true` computes the loss only from the assistant's tokens, in every turn. The model then does not learn to
+        write questions on behalf of the user.
+    code: |
+      RbTorchAI.manual_seed(0)
+      tokenizer = Tokenization::ByteTokenizer.new
+      model = Models::CausalLM.new(
+        Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 48,
+                                      num_hidden_layers: 1, num_attention_heads: 2)
+      )
+      trainer = SFTTrainer.new(
+        model: model, tokenizer: tokenizer, train_dataset: dataset,
+        args: SFTConfig.new(max_steps: 150, learning_rate: 1e-2, assistant_only_loss: true)
+      )
+      trainer.train
+      puts trainer.log_history.last[:loss] < 0.1
+    output: |
+      true
+  - title: { pl: Zadaj pytanie, en: Ask a question }
+    text:
+      pl: |
+        `complete` przyjmuje też listy wiadomości. Model kończy na tokenie `<|im_end|>`, którego nauczył się z szablonu.
+      en: |
+        `complete` also accepts lists of messages. The model stops at the `<|im_end|>` token, which it learned from the template.
+    code: |
+      questions = [chat.call('Hello'), chat.call('What is Ruby?')]
+      puts trainer.complete(questions, max_new_tokens: 40)
+    output: |
+      Hi! How can I help?
+      A programming language.
+  - title: { pl: Prowadź rozmowę, en: Hold a conversation }
+    text:
+      pl: |
+        Model nie pamięta poprzednich pytań. Pamięcią jest lista wiadomości: po każdej turze dopisujemy do niej pytanie
+        i odpowiedź, a potem wysyłamy całość.
+      en: |
+        The model does not remember previous questions. The list of messages is the memory: after each turn we add the question and the
+        answer to it and then send everything.
+    code: |
+      history = []
+      ['Name a color', 'Another one'].each do |question|
+        history << { role: 'user', content: question }
+        reply = trainer.complete([history], max_new_tokens: 40).first
+        history << { role: 'assistant', content: reply }
+        puts "#{question}: #{reply}"
+      end
+    output: |
+      Name a color: Red.
+      Another one: Blue.
+exercise:
+  text:
+    pl: Ile tokenów ma szablon całej rozmowy z `history`?
+    en: How many tokens does the template of the whole conversation in `history` have?
+  code: |
+    puts tokenizer.encode_chat(history)[:input_ids].length
+  output: |
+    74

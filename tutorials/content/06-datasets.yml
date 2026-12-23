@@ -1,0 +1,97 @@
+id: datasets
+level: basic
+title: { pl: Zbiór danych, en: The dataset }
+summary:
+  pl: Twórz, przekształcaj, filtruj i mieszaj zbiory przykładów klasą Dataset.
+  en: Create, transform, filter and shuffle example datasets with the Dataset class.
+steps:
+  - title: { pl: Utwórz zbiór, en: Create a dataset }
+    text:
+      pl: |
+        Trenerom możesz podać zwykłą tablicę Hashy. Klasa `Dataset` dodaje do niej wygodne metody. Klucze zawsze zamienia na
+        symbole, więc dane z JSON też działają.
+      en: |
+        You can give trainers a plain array of Hashes. The `Dataset` class adds convenient methods to it. It always turns keys into
+        symbols, so data from JSON works too.
+    code: |
+      require 'rbtransformersrl_ai'
+      include RbTransformersRLAI
+
+      dataset = Dataset.new([
+        { 'question' => '1+1', 'answer' => '2', 'level' => 1 },
+        { 'question' => '2+5', 'answer' => '7', 'level' => 1 },
+        { 'question' => '12*12', 'answer' => '144', 'level' => 3 },
+        { 'question' => '40-8', 'answer' => '32', 'level' => 2 }
+      ])
+      puts dataset.size
+      p dataset.column_names
+      puts dataset[2][:answer]
+    output: |
+      4
+      [:question, :answer, :level]
+      144
+  - title: { pl: Zmień kolumny, en: Change the columns }
+    text:
+      pl: |
+        Trenery szukają kolumn o ustalonych nazwach, na przykład `prompt` i `completion`. `transform` tworzy nowy zbiór
+        z wierszy zwróconych przez blok. Pierwotny zbiór się nie zmienia.
+      en: |
+        Trainers look for columns with fixed names, for example `prompt` and `completion`. `transform` creates a new dataset from
+        the rows returned by the block. The original dataset does not change.
+    code: |
+      training = dataset.transform do |row|
+        { prompt: "#{row[:question]}=", completion: row[:answer], level: row[:level] }
+      end
+      p training.column_names
+      puts training.first[:prompt]
+      puts dataset.column?(:prompt)
+    output: |
+      [:prompt, :completion, :level]
+      1+1=
+      false
+  - title: { pl: Wybierz wiersze, en: Choose rows }
+    text:
+      pl: |
+        `filter_rows` zostawia wiersze, dla których blok zwraca prawdę, a `select_columns` podane kolumny. `Dataset` ma też metody
+        modułu Enumerable, na przykład `map`, `count` i `sum`.
+      en: |
+        `filter_rows` keeps the rows for which the block returns a true value, and `select_columns` keeps the given columns.
+        `Dataset` also has the methods of the Enumerable module, for example `map`, `count` and `sum`.
+    code: |
+      easy = training.filter_rows { |row| row[:level] < 3 }.select_columns(:prompt, :completion)
+      puts easy.size
+      p easy.column_names
+      p easy.map { |row| row[:prompt] }
+    output: |
+      3
+      [:prompt, :completion]
+      ["1+1=", "2+5=", "40-8="]
+  - title: { pl: Wymieszaj i połącz, en: Shuffle and join }
+    text:
+      pl: |
+        `shuffle` miesza wiersze w kolejności zależnej tylko od ziarna. `Dataset.concatenate` łączy zbiory o tych samych
+        kolumnach, a dla różnych kolumn zgłasza błąd, zanim zdąży on zepsuć trening.
+      en: |
+        `shuffle` mixes the rows in an order that depends only on the seed. `Dataset.concatenate` joins datasets with the same columns,
+        and for different columns it raises an error before it can spoil the training.
+    code: |
+      puts easy.shuffle(seed: 1).to_a == easy.shuffle(seed: 1).to_a
+      more = Dataset.new([{ prompt: '9-9=', completion: '0' }])
+      puts Dataset.concatenate([easy, more]).size
+      begin
+        Dataset.concatenate([training, more])
+      rescue ConfigurationError => e
+        puts e.message
+      end
+    output: |
+      true
+      4
+      Datasets have different columns: [:completion, :level, :prompt] and [:completion, :prompt]
+exercise:
+  text:
+    pl: Ile znaków mają razem wszystkie odpowiedzi w zbiorze `training`?
+    en: How many characters do all the answers in `training` have together?
+  code: |
+    puts training.sum { |row| row[:completion].length }
+  output: |
+    7
