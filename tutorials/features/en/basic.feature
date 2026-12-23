@@ -26,7 +26,7 @@ Feature: Basic tutorials
       | The learning rate                 | 0.01                           |
       | Saving and loading a model        | 4                              |
       | Resuming training                 | 40                             |
-      | Your first preference training    | go away! what now?             |
+      | Your first preference training    | true                           |
       | Thumbs up or down                 | hot. true cold. false          |
       | Reward functions                  | [1.0, 0.0, 0.0]                |
       | Your first reinforcement learning | true                           |

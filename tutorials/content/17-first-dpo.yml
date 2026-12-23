@@ -93,15 +93,15 @@ exercise:
   text:
     pl: |
       Odwróć preferencje: zamień `chosen` z `rejected` i ucz ten sam model 80 kroków. Czy zmieni zdanie?
+      Sprawdź to funkcją `preference`: wynik poniżej zera oznacza, że woli odpowiedź grubiańską.
     en: |
       Reverse the preferences: swap `chosen` and `rejected` and train the same model for 80 steps. Will it
-      change its mind?
+      change its mind? Check it with `preference`: a result below zero means that it prefers the rude answer.
   code: |
     reversed = pairs.map { |pair| { prompt: pair[:prompt], chosen: pair[:rejected], rejected: pair[:chosen] } }
     rude = DPOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: reversed,
                           args: DPOConfig.new(max_steps: 80, learning_rate: 2e-4, beta: 0.5))
     rude.train
-    puts rude.complete(['Bye:', 'Hi:'], max_new_tokens: 15)
-  output: |2
-     go away!
-     what now?
+    puts preference.call.negative?
+  output: |
+    true

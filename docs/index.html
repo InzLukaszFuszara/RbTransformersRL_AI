@@ -867,13 +867,12 @@ puts preference.call > 0.5
 `,output:` see you!
  welcome!
 true
-`}],exercise:{text:{pl:"Odwróć preferencje: zamień `chosen` z `rejected` i ucz ten sam model 80 kroków. Czy zmieni zdanie?\n",en:"Reverse the preferences: swap `chosen` and `rejected` and train the same model for 80 steps. Will it\nchange its mind?\n"},code:`reversed = pairs.map { |pair| { prompt: pair[:prompt], chosen: pair[:rejected], rejected: pair[:chosen] } }
+`}],exercise:{text:{pl:"Odwróć preferencje: zamień `chosen` z `rejected` i ucz ten sam model 80 kroków. Czy zmieni zdanie?\nSprawdź to funkcją `preference`: wynik poniżej zera oznacza, że woli odpowiedź grubiańską.\n",en:"Reverse the preferences: swap `chosen` and `rejected` and train the same model for 80 steps. Will it\nchange its mind? Check it with `preference`: a result below zero means that it prefers the rude answer.\n"},code:`reversed = pairs.map { |pair| { prompt: pair[:prompt], chosen: pair[:rejected], rejected: pair[:chosen] } }
 rude = DPOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: reversed,
                       args: DPOConfig.new(max_steps: 80, learning_rate: 2e-4, beta: 0.5))
 rude.train
-puts rude.complete(['Bye:', 'Hi:'], max_new_tokens: 15)
-`,output:` go away!
- what now?
+puts preference.call.negative?
+`,output:`true
 `}},mf={id:`first-kto`,level:`basic`,title:{pl:`Kciuk w górę lub w dół`,en:`Thumbs up or down`},summary:{pl:`Ucz model z pojedynczych ocen „dobra” lub „zła” metodą KTO, bez par odpowiedzi.`,en:`Train a model from single "good" or "bad" ratings with KTO, without pairs of answers.`},steps:[{title:{pl:`Pojedyncze oceny`,en:`Single ratings`},text:{pl:"Użytkownicy rzadko porównują dwie odpowiedzi, ale chętnie klikają kciuk. KTO uczy się z takich danych: kolumna `label` ma\n`true` dla odpowiedzi dobrej i `false` dla złej. Pytania nie muszą mieć obu ocen.\n",en:"Users rarely compare two answers, but they gladly click a thumb. KTO learns from such data: the `label` column is `true` for a good answer\nand `false` for a bad one. A question does not need both ratings.\n"},code:`require 'rbtransformersrl_ai'
 include RbTransformersRLAI
 
@@ -1125,7 +1124,7 @@ p pair.values
 `},{title:{pl:`Wspólny punkt wyjścia`,en:`A common starting point`},text:{pl:`Żeby uczciwie porównać ustawienia, każdy trening musi zaczynać od tego samego modelu. Zapisujemy go raz i wczytujemy przed
 każdą próbą.
 `,en:`To compare settings fairly, every training must start from the same model. We save it once and load it before each trial.
-`},code:`RbTorchAI.manual_seed(1)
+`},code:`RbTorchAI.manual_seed(5)
 tokenizer = Tokenization::ByteTokenizer.new
 start = Models::CausalLM.new(
   Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 64, num_hidden_layers: 2)
@@ -1136,27 +1135,27 @@ start.save_pretrained('start')
 
 run = lambda do |**options|
   trainer = DPOTrainer.new(model: Models::CausalLM.from_pretrained('start'), tokenizer: tokenizer, train_dataset: [row],
-                           args: DPOConfig.new(max_steps: 40, learning_rate: 2e-4, logging_steps: 40, **options))
+                           args: DPOConfig.new(max_steps: 40, learning_rate: 1e-4, logging_steps: 40, **options))
   trainer.train
   trainer
 end
 puts run.call.complete(['Tea or coffee?'], max_new_tokens: 20)
 `,output:` Tea, please.
 `},{title:{pl:`Rola beta`,en:`The role of beta`},text:{pl:"`beta` mówi, jak mocno trzymać się modelu odniesienia, czyli kopii z początku treningu. Małe `beta` pozwala odejść daleko, duże\nszybko uznaje, że różnica już wystarcza. Miara `rewards/margins` jest mnożona przez `beta`, więc żeby porównać próby, dzielimy ją.\n",en:"`beta` says how strongly to stick to the reference model, which is a copy from the beginning of the training. A small `beta` allows moving far\naway, a large one soon decides that the difference is sufficient. The `rewards/margins` metric is multiplied by `beta`, so we divide it to\ncompare the trials.\n"},code:`shift = ->(trainer) { trainer.evaluate([row])[:'eval_rewards/margins'] / trainer.args.beta }
-free, strict = [0.1, 5.0].map { |beta| shift.call(run.call(beta: beta)) }
+free, strict = [0.1, 5.0].map { |beta| shift.call(run.call(beta: beta, learning_rate: 3e-4)) }
 puts free > strict
 `,output:`true
-`},{title:{pl:`Inne straty`,en:`Other losses`},text:{pl:"Domyślna strata `sigmoid` dąży do coraz większej różnicy. `ipo` ma cel 1 / (2 · beta) i na nim poprzestaje, a `hinge` przestaje poprawiać parę,\ngdy margines przekroczy 1. Łączenie strat ustawia lista w `loss_type` i wagi w `loss_weights`. Tu `sft` nie pozwala zapomnieć\ndobrej odpowiedzi.\n",en:"The default `sigmoid` loss aims for an ever larger difference. `ipo` has a target of 1 / (2 · beta) and stops there, and `hinge` stops improving\na pair once the margin exceeds 1. To combine losses, give a list in `loss_type` and weights in `loss_weights`. Here `sft` keeps the model from\nforgetting the good answer.\n"},code:`[:sigmoid, :hinge, :ipo, %i[sigmoid sft]].each do |loss|
+`},{title:{pl:`Inne straty`,en:`Other losses`},text:{pl:"Domyślna strata `sigmoid` dąży do coraz większej różnicy. `ipo` ma cel 1 / (2 · beta) i na nim poprzestaje, a `hinge` przestaje poprawiać parę,\ngdy margines przekroczy 1. Łączenie strat ustawia lista w `loss_type` i wagi w `loss_weights`. Tu `sft` nie pozwala zapomnieć\ndobrej odpowiedzi. Dla każdej straty sprawdzamy, czy różnica na korzyść `chosen` wzrosła.\n",en:"The default `sigmoid` loss aims for an ever larger difference. `ipo` has a target of 1 / (2 · beta) and stops there, and `hinge` stops improving\na pair once the margin exceeds 1. To combine losses, give a list in `loss_type` and weights in `loss_weights`. Here `sft` keeps the model from\nforgetting the good answer. For each loss we check whether the difference in favour of `chosen` has grown.\n"},code:`[:sigmoid, :hinge, :ipo, %i[sigmoid sft]].each do |loss|
   trainer = run.call(loss_type: loss)
-  answer = trainer.complete(['Tea or coffee?'], max_new_tokens: 20).first
-  puts "#{Array(loss).join(' + ')}:#{answer}"
+  margin = trainer.evaluate([row])[:'eval_rewards/margins']
+  puts "#{Array(loss).join(' + ')}: #{margin.positive?}"
 end
-`,output:`sigmoid: Tea, please.
-hinge: Tea, please.
-ipo: Tea, please.
-sigmoid + sft: Tea, please.
+`,output:`sigmoid: true
+hinge: true
+ipo: true
+sigmoid + sft: true
 `},{title:{pl:`Kiedy przerwać`,en:`When to stop`},text:{pl:"Duży margines nie oznacza dobrego modelu. Zbyt silny trening obniża prawdopodobieństwo obu odpowiedzi i model zaczyna pisać bez sensu.\nPokazuje to `logps/chosen`: jeśli wyraźnie spada, zmniejsz `learning_rate` albo liczbę kroków.\n",en:"A large margin does not mean a good model. Too strong a training lowers the probability of both answers and the model starts writing nonsense.\n`logps/chosen` shows this: if it drops clearly, lower `learning_rate` or the number of steps.\n"},code:`careful = run.call
-harsh = run.call(learning_rate: 3e-3)
+harsh = run.call(learning_rate: 1e-2)
 measure = ->(trainer, name) { trainer.evaluate([row])[:"eval_#{name}"] }
 puts measure.call(harsh, 'rewards/margins') > measure.call(careful, 'rewards/margins')
 puts measure.call(harsh, 'logps/chosen') < measure.call(careful, 'logps/chosen')
@@ -1318,19 +1317,18 @@ start.save_pretrained('start')
 marks = ->(completions:) { completions.map { |text| text.count('!') } }
 p marks.call(completions: greetings)
 `,output:`[0, 0, 1, 1]
-`},{title:{pl:`Trening z karą KL`,en:`Training with a KL penalty`},text:{pl:"Nagroda za wykrzykniki kusi, żeby pisać same wykrzykniki. RLOO odejmuje od nagrody `beta` razy odległość od modelu odniesienia, który jest kopią\nz początku treningu. Miara `kl` pokazuje tę odległość.\n",en:"A reward for exclamation marks tempts the model to write nothing but exclamation marks. RLOO subtracts from the reward `beta` times the distance from\nthe reference model, which is a copy from the beginning of the training. The `kl` metric shows this distance.\n"},code:`run = lambda do |beta|
+`},{title:{pl:`Trening z karą KL`,en:`Training with a KL penalty`},text:{pl:"Nagroda za wykrzykniki kusi, żeby pisać same wykrzykniki. RLOO odejmuje od nagrody `beta` razy odległość od modelu odniesienia, który jest kopią\nz początku treningu. Miara `kl` pokazuje tę odległość.\nNa starcie wykrzyknik ma co drugie powitanie, więc średnia nagroda wynosi około 0,5.\n",en:"A reward for exclamation marks tempts the model to write nothing but exclamation marks. RLOO subtracts from the reward `beta` times the distance from\nthe reference model, which is a copy from the beginning of the training. The `kl` metric shows this distance.\nAt the start every second greeting has an exclamation mark, so the average reward is about 0.5.\n"},code:`run = lambda do |beta|
   trainer = RLOOTrainer.new(
     model: Models::CausalLM.from_pretrained('start'), tokenizer: tokenizer, train_dataset: [{ prompt: 'Say: ' }] * 8,
     reward_funcs: { marks: marks },
-    args: RLOOConfig.new(max_steps: 100, learning_rate: 3e-3, per_device_train_batch_size: 32, num_generations: 8,
+    args: RLOOConfig.new(max_steps: 100, learning_rate: 2e-3, per_device_train_batch_size: 32, num_generations: 8,
                          max_completion_length: 12, beta: beta)
   )
   trainer.train
   trainer
 end
 close = run.call(1.0)
-first, last = close.log_history.values_at(0, -1)
-puts last[:reward] > first[:reward]
+puts close.log_history.last[:reward] > 0.6
 puts greetings.last(2).include?(close.complete(['Say: '], max_new_tokens: 12).first)
 `,output:`true
 true

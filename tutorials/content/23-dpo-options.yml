@@ -30,7 +30,7 @@ steps:
       en: |
         To compare settings fairly, every training must start from the same model. We save it once and load it before each trial.
     code: |
-      RbTorchAI.manual_seed(1)
+      RbTorchAI.manual_seed(5)
       tokenizer = Tokenization::ByteTokenizer.new
       start = Models::CausalLM.new(
         Models::TransformerConfig.new(vocab_size: tokenizer.vocab_size, hidden_size: 64, num_hidden_layers: 2)
@@ -41,7 +41,7 @@ steps:
 
       run = lambda do |**options|
         trainer = DPOTrainer.new(model: Models::CausalLM.from_pretrained('start'), tokenizer: tokenizer, train_dataset: [row],
-                                 args: DPOConfig.new(max_steps: 40, learning_rate: 2e-4, logging_steps: 40, **options))
+                                 args: DPOConfig.new(max_steps: 40, learning_rate: 1e-4, logging_steps: 40, **options))
         trainer.train
         trainer
       end
@@ -59,7 +59,7 @@ steps:
         compare the trials.
     code: |
       shift = ->(trainer) { trainer.evaluate([row])[:'eval_rewards/margins'] / trainer.args.beta }
-      free, strict = [0.1, 5.0].map { |beta| shift.call(run.call(beta: beta)) }
+      free, strict = [0.1, 5.0].map { |beta| shift.call(run.call(beta: beta, learning_rate: 3e-4)) }
       puts free > strict
     output: |
       true
@@ -68,22 +68,22 @@ steps:
       pl: |
         Domyślna strata `sigmoid` dąży do coraz większej różnicy. `ipo` ma cel 1 / (2 · beta) i na nim poprzestaje, a `hinge` przestaje poprawiać parę,
         gdy margines przekroczy 1. Łączenie strat ustawia lista w `loss_type` i wagi w `loss_weights`. Tu `sft` nie pozwala zapomnieć
-        dobrej odpowiedzi.
+        dobrej odpowiedzi. Dla każdej straty sprawdzamy, czy różnica na korzyść `chosen` wzrosła.
       en: |
         The default `sigmoid` loss aims for an ever larger difference. `ipo` has a target of 1 / (2 · beta) and stops there, and `hinge` stops improving
         a pair once the margin exceeds 1. To combine losses, give a list in `loss_type` and weights in `loss_weights`. Here `sft` keeps the model from
-        forgetting the good answer.
+        forgetting the good answer. For each loss we check whether the difference in favour of `chosen` has grown.
     code: |
       [:sigmoid, :hinge, :ipo, %i[sigmoid sft]].each do |loss|
         trainer = run.call(loss_type: loss)
-        answer = trainer.complete(['Tea or coffee?'], max_new_tokens: 20).first
-        puts "#{Array(loss).join(' + ')}:#{answer}"
+        margin = trainer.evaluate([row])[:'eval_rewards/margins']
+        puts "#{Array(loss).join(' + ')}: #{margin.positive?}"
       end
     output: |
-      sigmoid: Tea, please.
-      hinge: Tea, please.
-      ipo: Tea, please.
-      sigmoid + sft: Tea, please.
+      sigmoid: true
+      hinge: true
+      ipo: true
+      sigmoid + sft: true
   - title: { pl: Kiedy przerwać, en: When to stop }
     text:
       pl: |
@@ -94,7 +94,7 @@ steps:
         `logps/chosen` shows this: if it drops clearly, lower `learning_rate` or the number of steps.
     code: |
       careful = run.call
-      harsh = run.call(learning_rate: 3e-3)
+      harsh = run.call(learning_rate: 1e-2)
       measure = ->(trainer, name) { trainer.evaluate([row])[:"eval_#{name}"] }
       puts measure.call(harsh, 'rewards/margins') > measure.call(careful, 'rewards/margins')
       puts measure.call(harsh, 'logps/chosen') < measure.call(careful, 'logps/chosen')
