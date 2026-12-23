@@ -1,0 +1,6 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'rbtransformersrl_ai/cli'
+
+exit RbTransformersRLAI::CLI.new.run(ARGV)

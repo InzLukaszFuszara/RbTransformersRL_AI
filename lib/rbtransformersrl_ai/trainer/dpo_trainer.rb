@@ -8,25 +8,17 @@ module RbTransformersRLAI
   #
   # Bez ref_model modelem odniesienia jest zamrożona kopia modelu z chwili utworzenia trenera.
   class DPOTrainer < BaseTrainer
-    attr_reader :ref_model
+    include ReferenceModel
+    include PrecomputedReference
 
     def initialize(args: DPOConfig.new, ref_model: nil, **options)
-      model, tokenizer = options.fetch_values(:model, :tokenizer)
-      raise ConfigurationError, 'model and ref_model must be different objects' if ref_model.equal?(model)
-
+      tokenizer = options.fetch(:tokenizer)
       @preprocessor = DPOPreprocessor.new(tokenizer, args)
       @collator = DPOCollator.new(pad_token_id: tokenizer.pad_token_id, max_length: args.max_length,
                                   truncation_mode: args.truncation_mode, pad_to_multiple_of: args.pad_to_multiple_of)
       @losses = DPOLosses.new(args)
       super(args: args, **options)
       prepare_reference(ref_model)
-    end
-
-    # Jak w BaseTrainer; przy precompute_ref_log_probs nowy zbiór wymaga zachowanego modelu odniesienia.
-    def evaluate(dataset = nil)
-      return super if dataset.nil? || !args.precompute_ref_log_probs
-
-      super(with_reference_logps(prepared(dataset, 'eval'), args.per_device_eval_batch_size))
     end
 
     private
@@ -39,30 +31,8 @@ module RbTransformersRLAI
       @collator.call(rows)
     end
 
-    def prepare_reference(ref_model)
-      @ref_model = ref_model ? Models.freeze(ref_model) : Models.create_reference_model(model)
-      @ref_model.to(args.device)
-      add_reference_logps if args.precompute_ref_log_probs
-      return unless args.sync_ref_model
-
-      callbacks << SyncRefModelCallback.new(@ref_model, alpha: args.ref_model_mixup_alpha,
-                                                        steps: args.ref_model_sync_steps)
-    end
-
-    def add_reference_logps
-      @train_dataset = with_reference_logps(train_dataset, args.per_device_train_batch_size)
-      @eval_dataset &&= with_reference_logps(eval_dataset, args.per_device_eval_batch_size)
-    end
-
-    def with_reference_logps(dataset, batch_size)
-      rows = dataset.each_slice(args.precompute_ref_batch_size || batch_size).flat_map do |slice|
-        columns = reference_logps(collate(slice).transform_values { |tensor| tensor.to(device: args.device) })
-        chosen, rejected = columns.map { |values| TensorUtils.to_flat_a(values) }
-        slice.each_with_index.map do |row, index|
-          row.merge(ref_chosen_logps: chosen[index], ref_rejected_logps: rejected[index])
-        end
-      end
-      Dataset.new(rows)
+    def reference_columns(inputs)
+      DPOCollator::REFERENCE_COLUMNS.zip(reference_logps(inputs)).to_h
     end
 
     def compute_loss(inputs, _num_items)

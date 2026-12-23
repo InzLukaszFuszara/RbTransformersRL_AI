@@ -1,0 +1,1193 @@
+{
+"variables": {
+"a": 7,
+"x": 2.5,
+"s": " Zażółć 'gęślą' \n",
+"l": [
+3,
+1,
+2
+],
+"d": {
+"b": 1,
+"A": [
+null,
+true,
+1e-07,
+"ż"
+]
+},
+"empty": "",
+"none": null,
+"rows": [
+{
+"n": "x",
+"v": {
+"w": 2
+}
+},
+{
+"n": "Y",
+"v": {
+"w": 1
+}
+},
+{
+"n": "z"
+}
+]
+},
+"snippets": [
+{
+"source": "{{ a + 1 * 2 ** 3 - 4 }} {{ a / 2 }} {{ a // 2 }} {{ -a // 2 }} {{ -a % 4 }} {{ 1.0 * a }} {{ 7.5 // 2 }} {{ -2 ** 2 }}",
+"text": "11 3.5 3 -4 1 7.0 3.0 4",
+"spans": []
+},
+{
+"source": "{{ -1|abs }} {{ (a - 9)|abs }} {{ a ~ x ~ none ~ true }} {{ 'ab' * 2 }} {{ [1] + [2, 'c'] }} {{ (1, 2) | list }}",
+"text": "1 2 72.5NoneTrue abab [1, 2, 'c'] [1, 2]",
+"spans": []
+},
+{
+"source": "{{ 1 < 2 < 3 }} {{ 1 < 2 > 5 }} {{ 'a' in 'cat' }} {{ 4 not in l }} {{ 'b' in d }} {{ not a }} {{ not none }}",
+"text": "True False True True True False True",
+"spans": []
+},
+{
+"source": "{{ none or 'x' }} {{ a and empty }}| {{ 'y' if a > 9 else 'n' }} {{ 'y' if a > 9 }}| {{ missing }}| {{ d.missing }}|",
+"text": "x | n | | |",
+"spans": []
+},
+{
+"source": "{{ l[0] }} {{ l[-1] }} {{ l[1:] }} {{ l[:-1] }} {{ l[::-1] }} {{ l[::2] }} {{ s[1:4] }} {{ s[-3:3:-1] }} {{ l[9] }}|",
+"text": "3 2 [1, 2] [3, 1] [2, 1, 3] [3, 2] Zaż 'ąlśęg' ćłó |",
+"spans": []
+},
+{
+"source": "{{ d }} {{ d|tojson }} {{ d|tojson(indent=2) }} {% for k, v in d.items() %}{{ k }}{{ v }}{% endfor %} {{ d.get('zz', 5) }} {{ d['b'] }} {{ d.keys()|list }}",
+"text": "{'b': 1, 'A': [None, True, 1e-07, 'ż']} {\"b\": 1, \"A\": [null, true, 1e-07, \"ż\"]} {\n  \"b\": 1,\n  \"A\": [\n    null,\n    true,\n    1e-07,\n    \"ż\"\n  ]\n} b1A[None, True, 1e-07, 'ż'] 5 1 ['b', 'A']",
+"spans": []
+},
+{
+"source": "{{ s|trim }}|{{ s.strip() }}|{{ s.lstrip(' Z') }}|{{ s.rstrip() }}|{{ '--a-'.strip('-') }}|{{ ']^[a'.strip('[]^') }}|{{ ''.strip() }}|",
+"text": "Zażółć 'gęślą'|Zażółć 'gęślą'|ażółć 'gęślą' \n| Zażółć 'gęślą'|a|a||",
+"spans": []
+},
+{
+"source": "{{ 'a,b,,c'.split(',') }} {{ ' a  b '.split() }} {{ 'a,b,c'.split(',', 1) }} {{ 'a,b,c'.rsplit(',', 1) }} {{ ''.split(',') }}",
+"text": "['a', 'b', '', 'c'] ['a', 'b'] ['a', 'b,c'] ['a,b', 'c'] ['']",
+"spans": []
+},
+{
+"source": "{{ s|upper }} {{ s.lower() }} {{ 'ala MA'|title }} {{ 'ala MA'.title() }} {{ 'ala MA'|capitalize }} {{ 'aXbX'.replace('X', '-', 1) }}",
+"text": " ZAŻÓŁĆ 'GĘŚLĄ' \n  zażółć 'gęślą' \n Ala Ma Ala Ma Ala ma a-bX",
+"spans": []
+},
+{
+"source": "{{ 'aXbX'|replace('X', '-') }} {{ 'abc'.startswith('ab') }} {{ 'abc'.endswith('x') }} {{ 'abcb'.find('b') }} {{ 'abcb'.rfind('z') }}",
+"text": "a-b- True False 1 -1",
+"spans": []
+},
+{
+"source": "{{ l|length }} {{ l|first }} {{ l|last }} {{ l|sort }} {{ l|sort(reverse=true) }} {{ l|join('-') }} {{ l|sum }} {{ l|max }} {{ l|reverse|list }}",
+"text": "3 3 2 [1, 2, 3] [3, 2, 1] 3-1-2 6 3 [2, 1, 3]",
+"spans": []
+},
+{
+"source": "{{ d|dictsort|map('first')|list }} {{ d|dictsort(reverse=true)|map('last')|list }} {{ d|items|map('first')|list }} {{ rows|map(attribute='n')|join(',') }} {{ ['a','B']|map('upper')|list }}",
+"text": "['A', 'b'] [1, [None, True, 1e-07, 'ż']] ['b', 'A'] x,Y,z ['A', 'B']",
+"spans": []
+},
+{
+"source": "{{ rows|selectattr('v')|list|length }} {{ rows|selectattr('n', 'equalto', 'x')|list }} {{ rows|rejectattr('v', 'defined')|list }}",
+"text": "2 [{'n': 'x', 'v': {'w': 2}}] [{'n': 'z'}]",
+"spans": []
+},
+{
+"source": "{{ l|select('gt', 1)|list }} {{ l|reject('odd')|list }} {{ [1,1,2]|unique|list }} {{ rows|sort(attribute='n')|map(attribute='n')|list }}",
+"text": "[3, 2] [2] [1, 2] ['x', 'Y', 'z']",
+"spans": []
+},
+{
+"source": "{{ missing|default('z') }} {{ empty|default('z') }}| {{ empty|default('z', true) }} {{ none|d('q') }} {{ '3'|int + 1 }} {{ 'x'|int }} {{ '2.5'|float }}",
+"text": "z | z None 4 0 2.5",
+"spans": []
+},
+{
+"source": "{{ a is defined }} {{ missing is not defined }} {{ none is none }} {{ s is string }} {{ d is mapping }} {{ s is iterable }} {{ a is iterable }}",
+"text": "True True True True True True False",
+"spans": []
+},
+{
+"source": "{{ l is sequence }} {{ a is number }} {{ a is odd }} {{ a is divisibleby 7 }} {{ true is boolean }} {{ a is integer }} {{ x is float }} {{ none is sameas none }}",
+"text": "True True True True True True True True",
+"spans": []
+},
+{
+"source": "{{ '<a & \"b\">'|e }} {{ 'a\nb\n\nc'|indent(2) }} {{ 'a\nb'|indent(2, true) }} {{ 2.567|round(1) }} {{ 2.5|round }} {{ l|string }} {{ 1e20 }} {{ 1.5e-9 }}",
+"text": "&lt;a &amp; &#34;b&#34;&gt; a\n  b\n\n  c   a\n  b 2.6 2.0 [3, 1, 2] 1e+20 1.5e-09",
+"spans": []
+},
+{
+"source": "{% for i in l if i > 1 %}{{ loop.index }}/{{ loop.length }}:{{ i }}{{ ', ' if not loop.last }}{% endfor %}",
+"text": "1/2:3, 2/2:2",
+"spans": []
+},
+{
+"source": "{% for i in [] %}x{% else %}none{% endfor %} {% for k, v in d.items() %}{{ k }}={{ v }};{% endfor %} {% for c in 'ab' %}{{ loop.cycle('1', '2') }}{{ c }}{% endfor %}",
+"text": "none b=1;A=[None, True, 1e-07, 'ż']; 1a2b",
+"spans": []
+},
+{
+"source": "{% for i in range(9) %}{% if i == 2 %}{% continue %}{% elif i == 5 %}{% break %}{% endif %}{{ i }}{% endfor %} {{ range(8, 1, -3)|list }}",
+"text": "0134 [8, 5, 2]",
+"spans": []
+},
+{
+"source": "{% for i in l %}{{ loop.previtem }}<{{ i }}>{{ loop.nextitem }} {{ loop.revindex0 }}{% endfor %}",
+"text": "<3>1 23<1>2 11<2> 0",
+"spans": []
+},
+{
+"source": "{% set y = 1 %}{% for i in l %}{% set y = i %}{{ y }}{% endfor %}{{ y }}{% if true %}{% set y = 5 %}{% endif %}{{ y }}",
+"text": "31215",
+"spans": []
+},
+{
+"source": "{% set ns = namespace(n=0) %}{% for i in l %}{% set ns.n = ns.n + i %}{% endfor %}{{ ns.n }}",
+"text": "6",
+"spans": []
+},
+{
+"source": "{% set p, q = 1, 2 %}{{ p }}{{ q }}{% set b %} x{{ a }} {% endset %}[{{ b }}]{% set c | trim | upper %} y {% endset %}[{{ c }}]",
+"text": "12[ x7 ][Y]",
+"spans": []
+},
+{
+"source": "{% macro m(p, r, q='Q') %}<{{ p }}{{ q }}{{ r }}>{% endmacro %}{{ m(1) }}{{ m(1, r=3) }}{{ m(*[1, 2]) }}{{ m(**{'p': 5, 'q': 6}) }}",
+"text": "<1Q><1Q3><1Q2><56>",
+"spans": []
+},
+{
+"source": "{% macro f(n) -%}{{ n }}{% if n > 0 %}{{ f(n - 1) }}{% endif %}{%- endmacro %}{{ f(3) }}",
+"text": "3210",
+"spans": []
+},
+{
+"source": "a\n  {% if a %}\n  b\n  {% endif %}\nc {%- if a %} d {%+ endif +%}\n e {{- a -}} \n f {# x #}\n  {#- y -#}  g\n",
+"text": "a\n  b\nc d \n e7f g",
+"spans": []
+},
+{
+"source": "  {% if a %}x{% endif %}  {% if a %}\n\ny{% endif %} \n\t{# c #}\n z\n\n",
+"text": "x  \ny \n z\n",
+"spans": []
+},
+{
+"source": "a{% generation %} b{{ a }}{% set a = 1 %} {% endgeneration %}{{ a }}{% for i in l %}{% generation %}{{ i }}{% endgeneration %}.{% endfor %}",
+"text": "a b7 73.1.2.",
+"spans": [
+[
+1,
+5
+],
+[
+6,
+7
+],
+[
+8,
+9
+],
+[
+10,
+11
+]
+]
+},
+{
+"source": "{{ {'a': {'b': 1}}['a']['b'] }}{{ {'q': 1,}.q }}{{ '%}' }}{{ \"it's\" }}{{ ['it\\'s', '\"', \"'\"] }}{{ 'a' 'b' }}{{ '\\u017c\\t|' }}",
+"text": "11%}it's[\"it's\", '\"', \"'\"]abż\t|",
+"spans": []
+},
+{
+"source": "{{ {'z': 1, 'b': [1, {'c': []}]}|tojson(sort_keys=true, separators=(',', ':')) }} {{ 'ż\"\\\\/'|tojson(ensure_ascii=true) }}",
+"text": "{\"b\":[1,{\"c\":[]}],\"z\":1} \"\\u017c\\\"\\\\/\"",
+"spans": []
+}
+],
+"chats": {
+"plain": {
+"messages": [
+{
+"role": "user",
+"content": " Hej "
+},
+{
+"role": "assistant",
+"content": "Cześć\n"
+},
+{
+"role": "user",
+"content": "2?"
+},
+{
+"role": "assistant",
+"content": "4"
+}
+]
+},
+"thinking": {
+"messages": [
+{
+"role": "system",
+"content": "Bądź miły."
+},
+{
+"role": "user",
+"content": "a"
+},
+{
+"role": "assistant",
+"content": "<think>\nhm\n</think>\n\nodp"
+},
+{
+"role": "user",
+"content": "c"
+},
+{
+"role": "assistant",
+"content": "d",
+"reasoning_content": "myślę"
+}
+]
+},
+"tools": {
+"messages": [
+{
+"role": "user",
+"content": "dodaj"
+},
+{
+"role": "assistant",
+"content": "",
+"tool_calls": [
+{
+"type": "function",
+"function": {
+"name": "add",
+"arguments": {
+"a": 2,
+"b": 3.5,
+"c": [
+"ż",
+null
+]
+}
+}
+}
+]
+},
+{
+"role": "tool",
+"name": "add",
+"content": "5.5"
+}
+],
+"tools": [
+{
+"type": "function",
+"function": {
+"name": "add",
+"description": "Adds <b>",
+"parameters": {
+"type": "object",
+"properties": {
+"a": {
+"type": "integer"
+},
+"b": {
+"type": "number",
+"enum": [
+1,
+2.5
+]
+}
+}
+}
+}
+}
+],
+"add_generation_prompt": true
+}
+},
+"templates": {
+"deepseek_r1_distill": {
+"plain": {
+"text": "<s><｜User｜> Hej <｜Assistant｜>Cześć\n<｜end▁of▁sentence｜><｜User｜>2?<｜Assistant｜>4<｜end▁of▁sentence｜>",
+"spans": []
+},
+"thinking": {
+"text": "<s>Bądź miły.<｜User｜>a<｜Assistant｜>\n\nodp<｜end▁of▁sentence｜><｜User｜>c<｜Assistant｜>d<｜end▁of▁sentence｜>",
+"spans": []
+},
+"tools": {
+"text": "<s><｜User｜>dodaj<｜Assistant｜><｜end▁of▁sentence｜><｜tool▁outputs▁begin｜><｜tool▁output▁begin｜>5.5<｜tool▁output▁end｜><｜tool▁outputs▁end｜>",
+"spans": []
+}
+},
+"deepseek_r1_distill_training": {
+"plain": {
+"text": "<s><｜User｜> Hej <｜Assistant｜>Cześć\n<｜end▁of▁sentence｜><｜User｜>2?<｜Assistant｜>4<｜end▁of▁sentence｜>",
+"spans": [
+[
+29,
+54
+],
+[
+77,
+97
+]
+]
+},
+"thinking": {
+"text": "<s>Bądź miły.<｜User｜>a<｜Assistant｜><think>\nhm\n</think>\n\nodp<｜end▁of▁sentence｜><｜User｜>c<｜Assistant｜>d<｜end▁of▁sentence｜>",
+"spans": [
+[
+43,
+78
+],
+[
+100,
+120
+]
+]
+},
+"tools": {
+"text": "<s><｜User｜>dodaj<｜Assistant｜><｜end▁of▁sentence｜><｜tool▁outputs▁begin｜><｜tool▁output▁begin｜>5.5<｜tool▁output▁end｜><｜tool▁outputs▁end｜>",
+"spans": [
+[
+29,
+48
+]
+]
+}
+},
+"deepseek_r1_distill_v2": {
+"plain": {
+"text": "<s><｜User｜> Hej <｜Assistant｜>Cześć\n<｜end▁of▁sentence｜><｜User｜>2?<｜Assistant｜>4<｜end▁of▁sentence｜>",
+"spans": []
+},
+"thinking": {
+"text": "<s>Bądź miły.<｜User｜>a<｜Assistant｜>\n\nodp<｜end▁of▁sentence｜><｜User｜>c<｜Assistant｜>d<｜end▁of▁sentence｜>",
+"spans": []
+},
+"tools": {
+"text": "<s><｜User｜>dodaj<｜Assistant｜><｜end▁of▁sentence｜><｜tool▁outputs▁begin｜><｜tool▁output▁begin｜>5.5<｜tool▁output▁end｜><｜tool▁outputs▁end｜>",
+"spans": []
+}
+},
+"deepseek_r1_distill_v2_training": {
+"plain": {
+"text": "<s><｜User｜> Hej <｜Assistant｜>Cześć\n<｜end▁of▁sentence｜><｜User｜>2?<｜Assistant｜>4<｜end▁of▁sentence｜>",
+"spans": [
+[
+29,
+54
+],
+[
+77,
+97
+]
+]
+},
+"thinking": {
+"text": "<s>Bądź miły.<｜User｜>a<｜Assistant｜><think>\nhm\n</think>\n\nodp<｜end▁of▁sentence｜><｜User｜>c<｜Assistant｜>d<｜end▁of▁sentence｜>",
+"spans": [
+[
+35,
+78
+],
+[
+100,
+120
+]
+]
+},
+"tools": {
+"text": "<s><｜User｜>dodaj<｜Assistant｜><｜end▁of▁sentence｜><｜tool▁outputs▁begin｜><｜tool▁output▁begin｜>5.5<｜tool▁output▁end｜><｜tool▁outputs▁end｜>",
+"spans": [
+[
+29,
+48
+]
+]
+}
+},
+"llama3": {
+"plain": {
+"text": "<s><|start_header_id|>user<|end_header_id|>\n\nHej<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nCześć<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n2?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n4<|eot_id|>",
+"spans": []
+},
+"thinking": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nBądź miły.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\na<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<think>\nhm\n</think>\n\nodp<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nc<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nd<|eot_id|>",
+"spans": []
+},
+"tools": {
+"text": "<s><|start_header_id|>user<|end_header_id|>\n\ndodaj<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<|eot_id|><|start_header_id|>tool<|end_header_id|>\n\n5.5<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": []
+}
+},
+"llama3_1": {
+"plain": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nHej<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nCześć<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n2?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n4<|eot_id|>",
+"spans": []
+},
+"thinking": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\nBądź miły.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\na<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<think>\nhm\n</think>\n\nodp<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nc<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nd<|eot_id|>",
+"spans": []
+},
+"tools": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nEnvironment: ipython\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nGiven the following functions, please respond with a JSON for a function call with its proper arguments that best answers the given prompt.\n\nRespond in the format {\"name\": function name, \"parameters\": dictionary of argument name and its value}.Do not use variables.\n\n{\n    \"type\": \"function\",\n    \"function\": {\n        \"name\": \"add\",\n        \"description\": \"Adds <b>\",\n        \"parameters\": {\n            \"type\": \"object\",\n            \"properties\": {\n                \"a\": {\n                    \"type\": \"integer\"\n                },\n                \"b\": {\n                    \"type\": \"number\",\n                    \"enum\": [\n                        1,\n                        2.5\n                    ]\n                }\n            }\n        }\n    }\n}\n\ndodaj<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n{\"name\": \"add\", \"parameters\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}<|eot_id|><|start_header_id|>ipython<|end_header_id|>\n\n\"5.5\"<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": []
+}
+},
+"llama3_1_training": {
+"plain": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nHej<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nCześć<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n2?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n4<|eot_id|>",
+"spans": [
+[
+222,
+237
+],
+[
+338,
+349
+]
+]
+},
+"thinking": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\nBądź miły.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\na<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<think>\nhm\n</think>\n\nodp<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nc<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nd<|eot_id|>",
+"spans": [
+[
+230,
+264
+],
+[
+364,
+375
+]
+]
+},
+"tools": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nEnvironment: ipython\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nGiven the following functions, please respond with a JSON for a function call with its proper arguments that best answers the given prompt.\n\nRespond in the format {\"name\": function name, \"parameters\": dictionary of argument name and its value}.Do not use variables.\n\n{\n    \"type\": \"function\",\n    \"function\": {\n        \"name\": \"add\",\n        \"description\": \"Adds <b>\",\n        \"parameters\": {\n            \"type\": \"object\",\n            \"properties\": {\n                \"a\": {\n                    \"type\": \"integer\"\n                },\n                \"b\": {\n                    \"type\": \"number\",\n                    \"enum\": [\n                        1,\n                        2.5\n                    ]\n                }\n            }\n        }\n    }\n}\n\ndodaj<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n{\"name\": \"add\", \"parameters\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}<|eot_id|><|start_header_id|>ipython<|end_header_id|>\n\n\"5.5\"<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": [
+[
+995,
+1072
+]
+]
+}
+},
+"llama3_1_v2": {
+"plain": {
+"text": "<s><|start_header_id|>user<|end_header_id|>\n\nHej<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nCześć<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n2?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n4<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": []
+},
+"thinking": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nBądź miły.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\na<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<think>\nhm\n</think>\n\nodp<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nc<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nd<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": []
+},
+"tools": {
+"text": "<s><|start_header_id|>user<|end_header_id|>\n\ndodaj<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<|eot_id|><|start_header_id|>tool<|end_header_id|>\n\n5.5<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": []
+}
+},
+"llama3_1_v2_training": {
+"plain": {
+"text": "<s><|start_header_id|>user<|end_header_id|>\n\nHej<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nCześć<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n2?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n4<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": [
+[
+105,
+120
+],
+[
+221,
+232
+]
+]
+},
+"thinking": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nBądź miły.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\na<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<think>\nhm\n</think>\n\nodp<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nc<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nd<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": [
+[
+167,
+201
+],
+[
+301,
+312
+]
+]
+},
+"tools": {
+"text": "<s><|start_header_id|>user<|end_header_id|>\n\ndodaj<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<|eot_id|><|start_header_id|>tool<|end_header_id|>\n\n5.5<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": [
+[
+107,
+117
+]
+]
+}
+},
+"llama3_2": {
+"plain": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 22 Dec 2026\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nHej<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nCześć<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n2?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n4<|eot_id|>",
+"spans": []
+},
+"thinking": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 22 Dec 2026\n\nBądź miły.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\na<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<think>\nhm\n</think>\n\nodp<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nc<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nd<|eot_id|>",
+"spans": []
+},
+"tools": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nEnvironment: ipython\nCutting Knowledge Date: December 2023\nToday Date: 22 Dec 2026\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nGiven the following functions, please respond with a JSON for a function call with its proper arguments that best answers the given prompt.\n\nRespond in the format {\"name\": function name, \"parameters\": dictionary of argument name and its value}.Do not use variables.\n\n{\n    \"type\": \"function\",\n    \"function\": {\n        \"name\": \"add\",\n        \"description\": \"Adds <b>\",\n        \"parameters\": {\n            \"type\": \"object\",\n            \"properties\": {\n                \"a\": {\n                    \"type\": \"integer\"\n                },\n                \"b\": {\n                    \"type\": \"number\",\n                    \"enum\": [\n                        1,\n                        2.5\n                    ]\n                }\n            }\n        }\n    }\n}\n\ndodaj<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n{\"name\": \"add\", \"parameters\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}<|eot_id|><|start_header_id|>ipython<|end_header_id|>\n\n\"5.5\"<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": []
+}
+},
+"llama3_2_training": {
+"plain": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 22 Dec 2026\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nHej<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nCześć<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n2?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n4<|eot_id|>",
+"spans": [
+[
+222,
+237
+],
+[
+338,
+349
+]
+]
+},
+"thinking": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 22 Dec 2026\n\nBądź miły.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\na<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<think>\nhm\n</think>\n\nodp<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nc<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nd<|eot_id|>",
+"spans": [
+[
+230,
+264
+],
+[
+364,
+375
+]
+]
+},
+"tools": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nEnvironment: ipython\nCutting Knowledge Date: December 2023\nToday Date: 22 Dec 2026\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nGiven the following functions, please respond with a JSON for a function call with its proper arguments that best answers the given prompt.\n\nRespond in the format {\"name\": function name, \"parameters\": dictionary of argument name and its value}.Do not use variables.\n\n{\n    \"type\": \"function\",\n    \"function\": {\n        \"name\": \"add\",\n        \"description\": \"Adds <b>\",\n        \"parameters\": {\n            \"type\": \"object\",\n            \"properties\": {\n                \"a\": {\n                    \"type\": \"integer\"\n                },\n                \"b\": {\n                    \"type\": \"number\",\n                    \"enum\": [\n                        1,\n                        2.5\n                    ]\n                }\n            }\n        }\n    }\n}\n\ndodaj<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n{\"name\": \"add\", \"parameters\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}<|eot_id|><|start_header_id|>ipython<|end_header_id|>\n\n\"5.5\"<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": [
+[
+995,
+1072
+]
+]
+}
+},
+"llama3_training": {
+"plain": {
+"text": "<s><|start_header_id|>user<|end_header_id|>\n\nHej<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nCześć<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n2?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n4<|eot_id|>",
+"spans": [
+[
+105,
+120
+],
+[
+221,
+232
+]
+]
+},
+"thinking": {
+"text": "<s><|start_header_id|>system<|end_header_id|>\n\nBądź miły.<|eot_id|><|start_header_id|>user<|end_header_id|>\n\na<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<think>\nhm\n</think>\n\nodp<|eot_id|><|start_header_id|>user<|end_header_id|>\n\nc<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\nd<|eot_id|>",
+"spans": [
+[
+167,
+201
+],
+[
+301,
+312
+]
+]
+},
+"tools": {
+"text": "<s><|start_header_id|>user<|end_header_id|>\n\ndodaj<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n<|eot_id|><|start_header_id|>tool<|end_header_id|>\n\n5.5<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+"spans": [
+[
+107,
+117
+]
+]
+}
+},
+"qwen2": {
+"plain": {
+"text": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<|im_end|>\n<|im_start|>tool\n5.5<|im_end|>\n<|im_start|>assistant\n",
+"spans": []
+}
+},
+"qwen2_5": {
+"plain": {
+"text": "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": []
+}
+},
+"qwen2_5_base": {
+"plain": {
+"text": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\nYou are a helpful assistant.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": []
+}
+},
+"qwen2_5_base_training": {
+"plain": {
+"text": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": [
+[
+113,
+130
+],
+[
+182,
+194
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": [
+[
+91,
+126
+],
+[
+177,
+189
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\nYou are a helpful assistant.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": [
+[
+682,
+784
+]
+]
+}
+},
+"qwen2_5_training": {
+"plain": {
+"text": "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": [
+[
+153,
+170
+],
+[
+222,
+234
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": [
+[
+91,
+126
+],
+[
+177,
+189
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": [
+[
+722,
+824
+]
+]
+}
+},
+"qwen2_5_v2": {
+"plain": {
+"text": "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{{\"name\": <function-name>, \"arguments\": <args-json-object>}}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": []
+}
+},
+"qwen2_5_v2_training": {
+"plain": {
+"text": "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": [
+[
+153,
+170
+],
+[
+222,
+234
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": [
+[
+91,
+126
+],
+[
+177,
+189
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{{\"name\": <function-name>, \"arguments\": <args-json-object>}}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": [
+[
+724,
+826
+]
+]
+}
+},
+"qwen2_base": {
+"plain": {
+"text": "<|im_start|>system\nYou are a helpful assistant<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\nYou are a helpful assistant<|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<|im_end|>\n<|im_start|>tool\n5.5<|im_end|>\n<|im_start|>assistant\n",
+"spans": []
+}
+},
+"qwen2_base_training": {
+"plain": {
+"text": "<|im_start|>system\nYou are a helpful assistant<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": [
+[
+112,
+129
+],
+[
+181,
+193
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": [
+[
+91,
+126
+],
+[
+177,
+189
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\nYou are a helpful assistant<|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<|im_end|>\n<|im_start|>tool\n5.5<|im_end|>\n<|im_start|>assistant\n",
+"spans": [
+[
+112,
+123
+]
+]
+}
+},
+"qwen2_training": {
+"plain": {
+"text": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": [
+[
+113,
+130
+],
+[
+182,
+194
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": [
+[
+91,
+126
+],
+[
+177,
+189
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<|im_end|>\n<|im_start|>tool\n5.5<|im_end|>\n<|im_start|>assistant\n",
+"spans": [
+[
+113,
+124
+]
+]
+}
+},
+"qwen3": {
+"plain": {
+"text": "<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\n<think>\nmyślę\n</think>\n\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": []
+}
+},
+"qwen3_instruct_2507": {
+"plain": {
+"text": "<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": []
+}
+},
+"qwen3_instruct_2507_training": {
+"plain": {
+"text": "<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": [
+[
+55,
+72
+],
+[
+124,
+136
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": [
+[
+91,
+126
+],
+[
+177,
+189
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": [
+[
+652,
+754
+]
+]
+}
+},
+"qwen3_instruct_2507_v2": {
+"plain": {
+"text": "<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\n<think>\nmyślę\n</think>\n\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": []
+}
+},
+"qwen3_instruct_2507_v2_training": {
+"plain": {
+"text": "<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n4<|im_end|>\n",
+"spans": [
+[
+55,
+91
+],
+[
+143,
+174
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\n<think>\nmyślę\n</think>\n\nd<|im_end|>\n",
+"spans": [
+[
+91,
+126
+],
+[
+177,
+213
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": [
+[
+652,
+773
+]
+]
+}
+},
+"qwen3_thinking_2507": {
+"plain": {
+"text": "<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\n<think>\nmyślę\n</think>\n\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n<think>\n",
+"spans": []
+}
+},
+"qwen3_thinking_2507_training": {
+"plain": {
+"text": "<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n4<|im_end|>\n",
+"spans": [
+[
+64,
+91
+],
+[
+152,
+174
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\n<think>\nmyślę\n</think>\n\nd<|im_end|>\n",
+"spans": [
+[
+99,
+126
+],
+[
+185,
+213
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n<think>\n",
+"spans": [
+[
+661,
+773
+]
+]
+}
+},
+"qwen3_training": {
+"plain": {
+"text": "<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n4<|im_end|>\n",
+"spans": [
+[
+55,
+91
+],
+[
+143,
+174
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\n<think>\nmyślę\n</think>\n\nd<|im_end|>\n",
+"spans": [
+[
+91,
+126
+],
+[
+177,
+213
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": [
+[
+652,
+773
+]
+]
+}
+},
+"qwen3_v2": {
+"plain": {
+"text": "<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\n<think>\nmyślę\n</think>\n\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": []
+}
+},
+"qwen3_v2_training": {
+"plain": {
+"text": "<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n4<|im_end|>\n",
+"spans": [
+[
+55,
+91
+],
+[
+143,
+174
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\n<think>\nmyślę\n</think>\n\nd<|im_end|>\n",
+"spans": [
+[
+91,
+126
+],
+[
+177,
+213
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"add\", \"description\": \"Adds <b>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"integer\"}, \"b\": {\"type\": \"number\", \"enum\": [1, 2.5]}}}}}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n<tool_call>\n{\"name\": \"add\", \"arguments\": {\"a\": 2, \"b\": 3.5, \"c\": [\"ż\", null]}}\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n5.5\n</tool_response><|im_end|>\n<|im_start|>assistant\n",
+"spans": [
+[
+652,
+773
+]
+]
+}
+},
+"smollm2": {
+"plain": {
+"text": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": []
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": []
+},
+"tools": {
+"text": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<|im_end|>\n<|im_start|>tool\n5.5<|im_end|>\n<|im_start|>assistant\n",
+"spans": []
+}
+},
+"smollm2_training": {
+"plain": {
+"text": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\n Hej <|im_end|>\n<|im_start|>assistant\nCześć\n<|im_end|>\n<|im_start|>user\n2?<|im_end|>\n<|im_start|>assistant\n4<|im_end|>\n",
+"spans": [
+[
+153,
+170
+],
+[
+222,
+234
+]
+]
+},
+"thinking": {
+"text": "<|im_start|>system\nBądź miły.<|im_end|>\n<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\n<think>\nhm\n</think>\n\nodp<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\nd<|im_end|>\n",
+"spans": [
+[
+91,
+126
+],
+[
+177,
+189
+]
+]
+},
+"tools": {
+"text": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\ndodaj<|im_end|>\n<|im_start|>assistant\n<|im_end|>\n<|im_start|>tool\n5.5<|im_end|>\n<|im_start|>assistant\n",
+"spans": [
+[
+153,
+164
+]
+]
+}
+}
+}
+}

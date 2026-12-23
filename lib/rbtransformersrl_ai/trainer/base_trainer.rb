@@ -8,18 +8,23 @@ module RbTransformersRLAI
   # * compute_loss(inputs, num_items) — skalar straty; wpisuje miary do metrics.
   #
   # Model to moduł RbTorchAI z metodą forward(input_ids, attention_mask:, position_ids:) zwracającą logity.
+  # peft_config: LoraConfig, z którym uczy się tylko nowy adapter LoRA.
   class BaseTrainer
+    include ModelSetup
+    include Publishing
+
     # Wynik train.
     TrainOutput = Struct.new(:global_step, :training_loss)
 
     attr_reader :model, :args, :tokenizer, :train_dataset, :eval_dataset, :metrics, :log_history,
                 :global_step, :callbacks
 
-    def initialize(model:, args:, tokenizer:, train_dataset:, eval_dataset: nil, callbacks: []) # rubocop:disable Metrics/ParameterLists
+    def initialize(model:, args:, tokenizer:, train_dataset:, eval_dataset: nil, callbacks: [], # rubocop:disable Metrics/ParameterLists
+                   peft_config: nil)
       @args = args
       @tokenizer = tokenizer
       @model = model
-      model.to(args.device)
+      prepare_model(peft_config)
       @train_dataset = prepared(train_dataset, 'train')
       @eval_dataset = prepared(eval_dataset, 'eval') if eval_dataset
       @callbacks = callbacks.dup
@@ -32,9 +37,9 @@ module RbTransformersRLAI
       reset_state
       @optimization = Optimization.new(model, args, total_steps)
       restore(resume_from_checkpoint) if resume_from_checkpoint
+      notify(:on_train_begin)
       losses = run_epochs
-      unlogged = global_step % args.logging_steps
-      log_training(losses.last(unlogged)) if unlogged.positive?
+      finish(losses)
       TrainOutput.new(global_step, losses.empty? ? 0.0 : losses.sum / losses.length)
     end
 
@@ -76,12 +81,6 @@ module RbTransformersRLAI
 
     private
 
-    # Przy disable_dropout warstwy dropout pozostają w trybie eval także w czasie treningu.
-    def training_mode(enabled)
-      model.train(enabled)
-      model.modules.each { |layer| layer.eval if layer.class.name.include?('Dropout') } if args.disable_dropout
-    end
-
     def reset_state
       @global_step = 0
       @total_tokens = 0
@@ -110,6 +109,13 @@ module RbTransformersRLAI
       batches.fdiv(args.gradient_accumulation_steps).ceil
     end
 
+    # Loguje kroki od ostatniego wpisu.
+    def finish(losses)
+      unlogged = global_step % args.logging_steps
+      log_training(losses.last(unlogged)) if unlogged.positive?
+      notify(:on_train_end)
+    end
+
     # Pomija kroki wykonane przed wznowieniem, zachowując kolejność danych.
     def run_epochs
       training_mode(true)
@@ -129,8 +135,11 @@ module RbTransformersRLAI
 
     # Partie epoki pogrupowane po gradient_accumulation_steps.
     def epoch_steps(epoch)
-      order = (0...train_dataset.size).to_a.shuffle(random: Random.new(args.seed + epoch))
-      order.each_slice(args.per_device_train_batch_size).each_slice(args.gradient_accumulation_steps).to_a
+      row_order(epoch).each_slice(args.per_device_train_batch_size).each_slice(args.gradient_accumulation_steps).to_a
+    end
+
+    def row_order(epoch)
+      (0...train_dataset.size).to_a.shuffle(random: Random.new(args.seed + epoch))
     end
 
     # Jeden krok optymalizatora. Zwraca stratę.
@@ -150,7 +159,7 @@ module RbTransformersRLAI
       loss = compute_loss(inputs, items)
       loss /= accumulation unless items
       loss.backward
-      loss.item
+      loss.item.tap { TensorUtils.release_memory }
     end
 
     # Mianownik straty wspólny dla wszystkich partii kroku albo nil.
@@ -189,13 +198,18 @@ module RbTransformersRLAI
       callbacks.each { |callback| callback.public_send(event, self, *arguments) }
     end
 
+    def evaluation_batches(dataset)
+      (0...dataset.size).each_slice(args.per_device_eval_batch_size)
+    end
+
     # Średnia strat partii ważona liczbą przykładów.
     def evaluation_loss(dataset)
       model.eval
       total = 0.0
       Torch::NoGradGuard.new do
-        (0...dataset.size).each_slice(args.per_device_eval_batch_size) do |indices|
+        evaluation_batches(dataset).each do |indices|
           total += compute_loss(batch(dataset, indices), nil).item * indices.length
+          TensorUtils.release_memory
         end
       end
       total / dataset.size

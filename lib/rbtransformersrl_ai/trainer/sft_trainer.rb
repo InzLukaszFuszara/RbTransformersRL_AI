@@ -21,7 +21,9 @@ module RbTransformersRLAI
     private
 
     def prepare_dataset(dataset)
-      @preprocessor.call(dataset)
+      # Najpierw przygotowywany jest zbiór treningowy.
+      packing = train_dataset.nil? || args.eval_packing.nil? ? args.packing : args.eval_packing
+      @preprocessor.call(dataset, packing: packing)
     end
 
     def collate(rows)

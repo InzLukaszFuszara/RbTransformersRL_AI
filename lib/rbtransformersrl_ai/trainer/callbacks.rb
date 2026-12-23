@@ -3,6 +3,12 @@
 module RbTransformersRLAI
   # Klasa bazowa wywołań zwrotnych trenera. Nadpisz potrzebne metody.
   class Callback
+    # Przed pierwszym krokiem treningu.
+    def on_train_begin(trainer); end
+
+    # Po ostatnim kroku treningu.
+    def on_train_end(trainer); end
+
     # Po każdym kroku optymalizatora.
     def on_step_end(trainer); end
 

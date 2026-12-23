@@ -1,0 +1,615 @@
+{
+ "names": [
+  "AsyncGRPOConfig",
+  "AsyncGRPOTrainer",
+  "BEMACallback",
+  "DPOConfig",
+  "DPOTrainer",
+  "DatasetMixtureConfig",
+  "DistillationConfig",
+  "DistillationTrainer",
+  "GRPOConfig",
+  "GRPOTrainer",
+  "KTOConfig",
+  "KTOTrainer",
+  "LogCompletionsCallback",
+  "ModelConfig",
+  "RLOOConfig",
+  "RLOOTrainer",
+  "RewardConfig",
+  "RewardTrainer",
+  "RichProgressCallback",
+  "SFTConfig",
+  "SFTTrainer",
+  "ScriptArguments",
+  "SyncRefModelCallback",
+  "TrlParser",
+  "WeaveCallback",
+  "add_response_schema",
+  "apply_chat_template",
+  "chat_template_utils",
+  "clone_chat_template",
+  "create_reference_model",
+  "data_utils",
+  "extract_prompt",
+  "get_dataset",
+  "get_peft_config",
+  "get_quantization_config",
+  "get_training_chat_template",
+  "init_zero_verbose",
+  "is_conversational",
+  "is_conversational_from_value",
+  "maybe_apply_chat_template",
+  "maybe_convert_to_chatml",
+  "maybe_extract_prompt",
+  "maybe_unpair_preference_dataset",
+  "models",
+  "pack_dataset",
+  "prepare_multimodal_messages",
+  "scripts",
+  "supports_tool_calling",
+  "trainer",
+  "unpair_preference_dataset"
+ ],
+ "rewards": [
+  "accuracy_reward",
+  "get_cosine_scaled_reward",
+  "get_repetition_penalty_reward",
+  "get_soft_overlong_punishment",
+  "reasoning_accuracy_reward",
+  "think_format_reward"
+ ],
+ "experimental": [
+  "async_distillation",
+  "async_grpo",
+  "bema_for_ref_model",
+  "cpo",
+  "distillation",
+  "gkd",
+  "gmpo",
+  "gold",
+  "iw_opd",
+  "kto",
+  "merge_model_callback",
+  "online_dpo",
+  "openreward",
+  "orpo",
+  "sdft",
+  "sdpo",
+  "server_distillation",
+  "utils"
+ ],
+ "options": {
+  "SFTConfig": {
+   "learning_rate": 2e-05,
+   "bf16": null,
+   "logging_steps": 10,
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "router_aux_loss_coef": null,
+   "chat_template_path": null,
+   "dataset_text_field": "text",
+   "dataset_kwargs": null,
+   "dataset_num_proc": null,
+   "eos_token": null,
+   "max_length": 1024,
+   "truncation_mode": "keep_start",
+   "shuffle_dataset": false,
+   "packing": false,
+   "packing_strategy": "bfd",
+   "padding_free": false,
+   "pad_to_multiple_of": "auto",
+   "eval_packing": null,
+   "completion_only_loss": null,
+   "assistant_only_loss": false,
+   "loss_type": "nll",
+   "activation_offloading": false,
+   "pad_token": null
+  },
+  "DPOConfig": {
+   "learning_rate": 1e-06,
+   "bf16": null,
+   "logging_steps": 10,
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "router_aux_loss_coef": null,
+   "disable_dropout": true,
+   "dataset_num_proc": null,
+   "max_length": 1024,
+   "truncation_mode": "keep_start",
+   "padding_free": false,
+   "pad_to_multiple_of": "auto",
+   "precompute_ref_log_probs": false,
+   "precompute_ref_batch_size": null,
+   "loss_type": [
+    "sigmoid"
+   ],
+   "loss_weights": null,
+   "ld_alpha": null,
+   "f_divergence_type": "reverse_kl",
+   "f_alpha_divergence_coef": 0.5,
+   "label_smoothing": 0.0,
+   "beta": 0.1,
+   "use_weighting": false,
+   "discopop_tau": 0.05,
+   "activation_offloading": false,
+   "sync_ref_model": false,
+   "ref_model_mixup_alpha": 0.6,
+   "ref_model_sync_steps": 512,
+   "pad_token": null
+  },
+  "KTOConfig": {
+   "learning_rate": 1e-06,
+   "bf16": null,
+   "logging_steps": 10,
+   "train_sampling_strategy": "sequential",
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "router_aux_loss_coef": null,
+   "disable_dropout": true,
+   "dataset_num_proc": null,
+   "max_length": 1024,
+   "pad_to_multiple_of": "auto",
+   "precompute_ref_log_probs": false,
+   "precompute_ref_batch_size": null,
+   "loss_type": "kto",
+   "beta": 0.1,
+   "desirable_weight": 1.0,
+   "undesirable_weight": 1.0,
+   "activation_offloading": false,
+   "sync_ref_model": false,
+   "ref_model_mixup_alpha": 0.6,
+   "ref_model_sync_steps": 512
+  },
+  "RewardConfig": {
+   "learning_rate": 0.0001,
+   "bf16": null,
+   "logging_steps": 10,
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "chat_template_path": null,
+   "disable_dropout": true,
+   "dataset_num_proc": null,
+   "eos_token": null,
+   "max_length": 1024,
+   "pad_to_multiple_of": "auto",
+   "center_rewards_coefficient": null,
+   "activation_offloading": false,
+   "pad_token": null
+  },
+  "GRPOConfig": {
+   "learning_rate": 1e-06,
+   "bf16": null,
+   "logging_steps": 10,
+   "remove_unused_columns": false,
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "router_aux_loss_coef": null,
+   "disable_dropout": false,
+   "cast_lm_head_to_fp32": false,
+   "num_generations": 8,
+   "num_generations_eval": null,
+   "max_completion_length": 512,
+   "ds3_gather_for_generation": true,
+   "shuffle_dataset": true,
+   "pad_to_multiple_of": "auto",
+   "generation_batch_size": null,
+   "steps_per_generation": null,
+   "temperature": 1.0,
+   "top_p": 1.0,
+   "top_k": 0,
+   "min_p": null,
+   "generation_kwargs": null,
+   "chat_template_kwargs": null,
+   "repetition_penalty": 1.0,
+   "cache_implementation": null,
+   "use_vllm": false,
+   "vllm_mode": "colocate",
+   "vllm_model_impl": "vllm",
+   "vllm_enable_sleep_mode": false,
+   "vllm_structured_outputs_regex": null,
+   "vllm_server_base_url": null,
+   "vllm_server_host": "0.0.0.0",
+   "vllm_server_port": 8000,
+   "vllm_server_timeout": 240.0,
+   "vllm_group_port": 51216,
+   "vllm_gpu_memory_utilization": 0.3,
+   "vllm_max_model_length": null,
+   "vllm_tensor_parallel_size": 1,
+   "beta": 0.0,
+   "num_iterations": 1,
+   "epsilon": 0.2,
+   "delta": null,
+   "epsilon_high": null,
+   "sapo_temperature_neg": 1.05,
+   "sapo_temperature_pos": 1.0,
+   "vespo_k_pos": 2.0,
+   "vespo_lambda_pos": 3.0,
+   "vespo_k_neg": 3.0,
+   "vespo_lambda_neg": 2.0,
+   "importance_sampling_level": "token",
+   "reward_weights": null,
+   "multi_objective_aggregation": "sum_then_normalize",
+   "scale_rewards": "group",
+   "loss_type": "dapo",
+   "mask_truncated_completions": false,
+   "sync_ref_model": false,
+   "ref_model_mixup_alpha": 0.6,
+   "ref_model_sync_steps": 512,
+   "top_entropy_quantile": 1.0,
+   "entropy_coef": 0.0,
+   "use_adaptive_entropy": false,
+   "entropy_coef_min": 0.0,
+   "entropy_coef_max": 1.0,
+   "entropy_coef_delta": 0.005,
+   "entropy_target": 0.2,
+   "max_tool_calling_iterations": null,
+   "vllm_importance_sampling_correction": true,
+   "vllm_importance_sampling_mode": "sequence_mask",
+   "vllm_importance_sampling_clip_max": 3.0,
+   "vllm_importance_sampling_clip_min": null,
+   "off_policy_mask_threshold": null,
+   "use_bias_correction_kl": true,
+   "log_completions": false,
+   "log_multimodal": true,
+   "num_completions_to_print": null,
+   "log_unique_prompts": false,
+   "log_completions_hub_repo": null,
+   "use_transformers_continuous_batching": false,
+   "transformers_continuous_batching_config": null,
+   "use_transformers_paged": false,
+   "vllm_importance_sampling_cap": null
+  },
+  "RLOOConfig": {
+   "learning_rate": 1e-06,
+   "bf16": null,
+   "logging_steps": 10,
+   "remove_unused_columns": false,
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "router_aux_loss_coef": null,
+   "disable_dropout": false,
+   "num_generations": 2,
+   "num_generations_eval": null,
+   "max_completion_length": 512,
+   "ds3_gather_for_generation": true,
+   "shuffle_dataset": true,
+   "pad_to_multiple_of": "auto",
+   "generation_batch_size": null,
+   "steps_per_generation": null,
+   "temperature": 1.0,
+   "top_p": 1.0,
+   "top_k": 0,
+   "min_p": null,
+   "generation_kwargs": null,
+   "chat_template_kwargs": null,
+   "repetition_penalty": 1.0,
+   "cache_implementation": null,
+   "use_vllm": false,
+   "vllm_mode": "colocate",
+   "vllm_model_impl": "vllm",
+   "vllm_enable_sleep_mode": false,
+   "vllm_structured_outputs_regex": null,
+   "vllm_server_base_url": null,
+   "vllm_server_host": "0.0.0.0",
+   "vllm_server_port": 8000,
+   "vllm_server_timeout": 240.0,
+   "vllm_group_port": 51216,
+   "vllm_gpu_memory_utilization": 0.3,
+   "vllm_max_model_length": null,
+   "vllm_tensor_parallel_size": 1,
+   "beta": 0.05,
+   "num_iterations": 1,
+   "epsilon": 0.2,
+   "epsilon_high": null,
+   "reward_weights": null,
+   "normalize_advantages": false,
+   "reward_clip_range": null,
+   "mask_truncated_completions": false,
+   "sync_ref_model": false,
+   "ref_model_mixup_alpha": 0.6,
+   "ref_model_sync_steps": 512,
+   "log_completions": false,
+   "log_multimodal": true,
+   "num_completions_to_print": null,
+   "log_unique_prompts": false,
+   "use_transformers_continuous_batching": false,
+   "transformers_continuous_batching_config": null,
+   "use_transformers_paged": false
+  },
+  "DistillationConfig": {
+   "learning_rate": 1e-06,
+   "bf16": null,
+   "logging_steps": 10,
+   "remove_unused_columns": false,
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "teacher_model_name_or_path": null,
+   "teacher_model_revision": null,
+   "teacher_model_init_kwargs": null,
+   "disable_dropout": false,
+   "max_completion_length": 512,
+   "ds3_gather_for_generation": true,
+   "shuffle_dataset": true,
+   "pad_to_multiple_of": "auto",
+   "temperature": 1.0,
+   "top_p": 1.0,
+   "top_k": 0,
+   "min_p": null,
+   "generation_kwargs": null,
+   "chat_template_kwargs": null,
+   "repetition_penalty": 1.0,
+   "cache_implementation": null,
+   "use_vllm": false,
+   "vllm_mode": "colocate",
+   "vllm_model_impl": "vllm",
+   "vllm_enable_sleep_mode": false,
+   "vllm_structured_outputs_regex": null,
+   "vllm_server_base_url": null,
+   "vllm_server_host": "0.0.0.0",
+   "vllm_server_port": 8000,
+   "vllm_server_timeout": 240.0,
+   "vllm_group_port": 51216,
+   "vllm_gpu_memory_utilization": 0.3,
+   "vllm_max_model_length": null,
+   "vllm_tensor_parallel_size": 1,
+   "beta": 1.0,
+   "max_tool_calling_iterations": null,
+   "log_completions": false,
+   "num_completions_to_print": null,
+   "log_unique_prompts": false
+  },
+  "GKDConfig": {
+   "learning_rate": 2e-05,
+   "bf16": null,
+   "logging_steps": 10,
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "router_aux_loss_coef": null,
+   "chat_template_path": null,
+   "dataset_text_field": "text",
+   "dataset_kwargs": null,
+   "dataset_num_proc": null,
+   "eos_token": null,
+   "max_length": 1024,
+   "truncation_mode": "keep_start",
+   "shuffle_dataset": false,
+   "packing": false,
+   "packing_strategy": "bfd",
+   "padding_free": false,
+   "pad_to_multiple_of": "auto",
+   "eval_packing": null,
+   "completion_only_loss": null,
+   "assistant_only_loss": false,
+   "loss_type": "nll",
+   "activation_offloading": false,
+   "pad_token": null,
+   "temperature": 0.9,
+   "lmbda": 0.5,
+   "beta": 0.5,
+   "max_new_tokens": 128,
+   "teacher_model_name_or_path": null,
+   "teacher_model_init_kwargs": null,
+   "disable_dropout": true,
+   "seq_kd": false
+  },
+  "ORPOConfig": {
+   "learning_rate": 1e-06,
+   "bf16": null,
+   "logging_steps": 10,
+   "max_length": 1024,
+   "max_completion_length": null,
+   "beta": 0.1,
+   "disable_dropout": true,
+   "padding_value": null,
+   "generate_during_eval": false,
+   "is_encoder_decoder": null,
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "dataset_num_proc": null
+  },
+  "CPOConfig": {
+   "learning_rate": 1e-06,
+   "bf16": null,
+   "logging_steps": 10,
+   "max_length": 1024,
+   "max_completion_length": null,
+   "beta": 0.1,
+   "label_smoothing": 0.0,
+   "loss_type": "sigmoid",
+   "disable_dropout": true,
+   "cpo_alpha": 1.0,
+   "simpo_gamma": 0.5,
+   "alpha": 0.0,
+   "generate_during_eval": false,
+   "is_encoder_decoder": null,
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "dataset_num_proc": null
+  },
+  "OnlineDPOConfig": {
+   "learning_rate": 5e-07,
+   "bf16": null,
+   "logging_steps": 10,
+   "remove_unused_columns": false,
+   "reward_model_path": null,
+   "max_new_tokens": 64,
+   "max_length": 512,
+   "temperature": 0.9,
+   "top_p": 1.0,
+   "top_k": 0,
+   "min_p": null,
+   "repetition_penalty": 1.0,
+   "generation_kwargs": null,
+   "cache_implementation": null,
+   "missing_eos_penalty": null,
+   "beta": [
+    0.1
+   ],
+   "loss_type": "sigmoid",
+   "disable_dropout": true,
+   "use_vllm": false,
+   "vllm_model_impl": "vllm",
+   "vllm_structured_outputs_regex": null,
+   "vllm_gpu_memory_utilization": 0.55,
+   "vllm_mode": "colocate",
+   "vllm_server_base_url": null,
+   "vllm_server_host": "0.0.0.0",
+   "vllm_server_port": 8000,
+   "vllm_server_timeout": 240.0,
+   "vllm_group_port": 51216,
+   "vllm_tensor_parallel_size": 1,
+   "vllm_enable_sleep_mode": false,
+   "ds3_gather_for_generation": true,
+   "model_init_kwargs": null,
+   "trust_remote_code": false,
+   "reward_weights": null
+  }
+ },
+ "chat": [
+  {
+   "example": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "q"
+     },
+     {
+      "role": "assistant",
+      "content": "yes"
+     }
+    ]
+   },
+   "result": {
+    "text": "<|im_start|>user\nq<|im_end|>\n<|im_start|>assistant\nyes<|im_end|>\n"
+   }
+  },
+  {
+   "example": {
+    "prompt": [
+     {
+      "role": "user",
+      "content": "q"
+     }
+    ]
+   },
+   "result": {
+    "prompt": "<|im_start|>user\nq<|im_end|>\n<|im_start|>assistant\n"
+   }
+  },
+  {
+   "example": {
+    "prompt": [
+     {
+      "role": "user",
+      "content": "q"
+     },
+     {
+      "role": "assistant",
+      "content": "yes"
+     }
+    ]
+   },
+   "result": {
+    "prompt": "<|im_start|>user\nq<|im_end|>\n<|im_start|>assistant\nyes"
+   }
+  },
+  {
+   "example": {
+    "prompt": [
+     {
+      "role": "user",
+      "content": "q"
+     }
+    ],
+    "completion": [
+     {
+      "role": "assistant",
+      "content": "yes"
+     }
+    ]
+   },
+   "result": {
+    "prompt": "<|im_start|>user\nq<|im_end|>\n<|im_start|>assistant\n",
+    "completion": "yes<|im_end|>\n"
+   }
+  },
+  {
+   "example": {
+    "prompt": [
+     {
+      "role": "user",
+      "content": "q"
+     }
+    ],
+    "chosen": [
+     {
+      "role": "assistant",
+      "content": "yes"
+     }
+    ],
+    "rejected": [
+     {
+      "role": "assistant",
+      "content": "yellow"
+     }
+    ]
+   },
+   "result": {
+    "prompt": "<|im_start|>user\nq<|im_end|>\n<|im_start|>assistant\n",
+    "chosen": "yes<|im_end|>\n",
+    "rejected": "yellow<|im_end|>\n"
+   }
+  },
+  {
+   "example": {
+    "chosen": [
+     {
+      "role": "user",
+      "content": "q"
+     },
+     {
+      "role": "assistant",
+      "content": "yes"
+     }
+    ],
+    "rejected": [
+     {
+      "role": "user",
+      "content": "q"
+     },
+     {
+      "role": "assistant",
+      "content": "yellow"
+     }
+    ]
+   },
+   "result": {
+    "chosen": "<|im_start|>user\nq<|im_end|>\n<|im_start|>assistant\nyes<|im_end|>\n",
+    "rejected": "<|im_start|>user\nq<|im_end|>\n<|im_start|>assistant\nyellow<|im_end|>\n"
+   }
+  },
+  {
+   "example": {
+    "prompt": [
+     {
+      "role": "user",
+      "content": "q"
+     }
+    ],
+    "completion": [
+     {
+      "role": "assistant",
+      "content": "yellow"
+     }
+    ],
+    "label": false
+   },
+   "result": {
+    "prompt": "<|im_start|>user\nq<|im_end|>\n<|im_start|>assistant\n",
+    "completion": "yellow<|im_end|>\n",
+    "label": false
+   }
+  }
+ ]
+}

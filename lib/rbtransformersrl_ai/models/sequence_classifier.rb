@@ -4,9 +4,12 @@ module RbTransformersRLAI
   module Models
     # Model nagrody: jedna liczba dla ostatniego tokenu każdej sekwencji.
     class SequenceClassifier < PretrainedModel
+      HEAD = 'score.weight'
+      ARCHITECTURE = 'ForSequenceClassification'
+
       # Kopiuje wspólną część modelu przyczynowego i losuje nową głowicę.
       def self.from_causal_lm(model)
-        classifier = new(model.config)
+        classifier = Models.build_like(model, self)
         Models.copy_parameters(model, classifier, partial: true)
         classifier
       end

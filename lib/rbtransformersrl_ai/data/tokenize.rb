@@ -15,12 +15,18 @@ module RbTransformersRLAI
       input.is_a?(String) ? tokenizer.encode(input).ids : tokenizer.encode_chat(input, **)[:input_ids]
     end
 
+    # Argumenty szablonu rozmowy: options i kolumny tools oraz chat_template_kwargs.
+    def chat_options(row, **options)
+      { **options, **(row[:chat_template_kwargs] || {}), tools: row[:tools] }.compact
+    end
+
     # Tokenizuje prompt i prompt z każdą z odpowiedzi. Zwraca długość promptu wspólną dla wszystkich i listę
     # pełnych sekwencji. Odpowiedź zaczyna się tam, gdzie tokeny przestają się zgadzać.
-    def tokenize_continuations(tokenizer, prompt, continuations)
+    # chat_options: argumenty szablonu rozmowy.
+    def tokenize_continuations(tokenizer, prompt, continuations, **chat_options)
       options = prompt.is_a?(String) ? {} : { add_generation_prompt: true }
-      prompt_ids = token_ids(tokenizer, prompt, **options)
-      sequences = continuations.map { |continuation| token_ids(tokenizer, prompt + continuation) }
+      prompt_ids = token_ids(tokenizer, prompt, **chat_options, **options)
+      sequences = continuations.map { |continuation| token_ids(tokenizer, prompt + continuation, **chat_options) }
       length = sequences.map { |ids| common_prefix_length(prompt_ids, ids) }.min
       warn_about_boundary(tokenizer, prompt_ids.drop(length)) if length < prompt_ids.length
       [length, sequences]

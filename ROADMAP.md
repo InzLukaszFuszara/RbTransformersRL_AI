@@ -16,13 +16,13 @@ Kryteria odbioru każdej wersji:
 | 0.1.0 | Dane, tokenizacja, model przyczynowy, pętla treningowa, `SFTTrainer` | gotowa |
 | 0.2.0 | `DPOTrainer` | gotowa |
 | 0.3.0 | `RewardTrainer` | gotowa |
-| 0.4.0 | Modele z Hugging Face | następna |
-| 0.5.0 | Generowanie partiami i `GRPOTrainer` | planowana |
-| 0.6.0 | `RLOOTrainer` i `KTOTrainer` | planowana |
-| 0.7.0 | LoRA | planowana |
-| 0.8.0 | `DistillationTrainer` i metody eksperymentalne | planowana |
-| 0.9.0 | Wiersz poleceń i narzędzia | planowana |
-| 1.0.0 | Audyt zgodności i stabilne API | planowana |
+| 0.4.0 | Modele z Hugging Face | gotowa |
+| 0.5.0 | Generowanie partiami i `GRPOTrainer` | gotowa |
+| 0.6.0 | `RLOOTrainer` i `KTOTrainer` | gotowa |
+| 0.7.0 | LoRA | gotowa |
+| 0.8.0 | `DistillationTrainer` i metody eksperymentalne | gotowa |
+| 0.9.0 | Wiersz poleceń i narzędzia | gotowa |
+| 1.0.0 | Audyt zgodności i stabilne API | wersja próbna 1.0.0.rc1 |
 
 ### 0.1.0 — podstawy i SFT
 
@@ -43,47 +43,54 @@ Kryteria odbioru każdej wersji:
 
 ### 0.4.0 — modele z Hugging Face
 
-* [ ] Odczyt i zapis `model.safetensors` (także w częściach) oraz `config.json`
-* [ ] Llama, Qwen2 i Qwen3: różnice w budowie, skalowanie RoPE, wspólne osadzenia
-* [ ] Szablony rozmów Jinja z `tokenizer_config.json`, `get_training_chat_template`
-* [ ] Typy `float16` i `bfloat16`, `gradient_checkpointing`
-* Odbiór: logity małego publicznego modelu zgodne z Transformers.
+* [x] Odczyt i zapis `model.safetensors` (także w częściach) oraz `config.json`
+* [x] Llama, Qwen2 i Qwen3: różnice w budowie, skalowanie RoPE, wspólne osadzenia
+* [x] Szablony rozmów Jinja z `tokenizer_config.json`, `get_training_chat_template` dla rodzin Llama 3, Qwen2,
+  Qwen2.5, Qwen3, SmolLM2 i DeepSeek R1 Distill
+* [x] Typy `float16` i `bfloat16`, `gradient_checkpointing`
+* Odbiór: logity małych losowych modeli zapisanych przez Transformers są zgodne. Do zrobienia zostaje próba na
+  prawdziwych wagach z Hugging Face, które były niedostępne w środowisku prac.
 
 ### 0.5.0 — GRPO
 
-* [ ] Generowanie partiami z pamięcią podręczną kluczy, `top_k`, `top_p`, `min_p`, kary za powtórzenia
-* [ ] Funkcje nagrody: `think_format_reward`, `get_soft_format_reward`, `get_repetition_penalty_reward` i własne bloki
-* [ ] `RepeatSampler`, normalizacja przewag, wiele funkcji nagrody z wagami
-* [ ] Straty `grpo`, `bnpo`, `dr_grpo`, `dapo`, `cispo`, `sapo`, `luspo`, `vespo`; kara KL i premia za entropię
+* [x] Generowanie partiami z pamięcią podręczną kluczy, `top_k`, `top_p`, `min_p`, kary za powtórzenia
+* [x] Funkcje nagrody: `think_format_reward`, `get_soft_overlong_punishment`, `get_repetition_penalty_reward`, własne
+  bloki i modele nagrody
+* [x] Normalizacja przewag, wiele funkcji nagrody z wagami, `num_iterations`, `rollout_func`
+* [x] Straty `grpo`, `bnpo`, `dr_grpo`, `dapo`, `cispo`, `sapo`, `luspo`, `vespo`; kara KL i premia za entropię
 * Odbiór: strata dla zapisanych odpowiedzi zgodna z TRL, wzrost nagrody w zadaniu testowym.
 
 ### 0.6.0 — RLOO i KTO
 
-* [ ] `RLOOTrainer` na wspólnym generowaniu z 0.5.0
-* [ ] `KTOTrainer`: dane bez par, straty KTO i APO
-* [ ] `accuracy_reward` z porównywaniem wyrażeń matematycznych
+* [x] `RLOOTrainer` na wspólnym generowaniu z 0.5.0
+* [x] `KTOTrainer`: dane bez par, straty KTO i APO
+* [x] `accuracy_reward` z porównywaniem wyrażeń matematycznych, bez całek, sum, granic i pochodnych
 
 ### 0.7.0 — LoRA
 
-* [ ] Adaptery LoRA dla warstw liniowych: zapis zgodny z PEFT, scalanie, włączanie i wyłączanie
-* [ ] `peft_config` we wszystkich trenerach; w DPO model bez adaptera jako odniesienie
+* [x] Adaptery LoRA dla warstw liniowych: zapis zgodny z PEFT, scalanie, włączanie i wyłączanie
+* [x] `peft_config` we wszystkich trenerach; w DPO model bez adaptera jako odniesienie
 
 ### 0.8.0 — destylacja i metody eksperymentalne
 
-* [ ] `DistillationTrainer` i GKD
-* [ ] ORPO, CPO, Online DPO, `BEMACallback`, `MergeModelCallback`
+* [x] `DistillationTrainer` z jednym nauczycielem i `GKDTrainer`
+* [x] ORPO, CPO (także SimPO i AlphaPO), Online DPO, `BEMACallback`
+* [x] `MergeModelCallback`: metody liniowa i slerp; TIES i DARE z mergekit pominięte
 
 ### 0.9.0 — narzędzia
 
-* [ ] Polecenie `rbtrl` z podpoleceniami `sft`, `dpo`, `reward`, `grpo`, `kto`, `rloo` i konfiguracją YAML
-* [ ] Karty modeli, `LogCompletionsCallback`, zapis dziennika do CSV i JSON Lines
-* [ ] Dane z Polars i Parquet przez `rbtorch_ai/polars`
+* [x] Polecenie `rbtrl` z podpoleceniami `sft`, `dpo`, `reward`, `grpo`, `kto`, `rloo`, `distillation`, `env`
+  i konfiguracją YAML
+* [x] Karty modeli, `LogCompletionsCallback`, zapis dziennika do CSV i JSON Lines
+* [x] Dane z Polars, Parquet i CSV, łączenie zbiorów i podział na treningowy i testowy
 
 ### 1.0.0 — stabilne API
 
-* [ ] Tabela wszystkich nazw publicznych TRL z odpowiednikiem w Ruby albo powodem braku
-* [ ] Testy na GPU i ARM64, pomiary szybkości i pamięci
-* [ ] Dokumentacja RDoc i tutoriale po polsku i angielsku
+* [x] [Tabela](docs/zgodnosc-z-trl.md) wszystkich nazw publicznych i opcji TRL z odpowiednikiem w Ruby albo powodem braku
+* [x] Pomiary szybkości i pamięci (`tools/benchmark.rb`, `tools/benchmark.py`)
+* [x] Dokumentacja RDoc (`rake rdoc`) i samouczek po [polsku](docs/samouczek.md) i [angielsku](docs/tutorial.md)
+* [ ] Testy na ARM64: zadanie jest w CI, czeka na pierwsze uruchomienie
+* [ ] Próba na GPU i na prawdziwych wagach z Hugging Face
 
 ## Poza planem do 1.0
 

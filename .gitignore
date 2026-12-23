@@ -4,3 +4,5 @@
 /Gemfile.lock
 /trainer_output/
 *.gem
+__pycache__/
+/doc/

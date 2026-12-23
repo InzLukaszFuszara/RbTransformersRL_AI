@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require 'csv'
 require 'json'
+require_relative 'dataset_files'
 
 module RbTransformersRLAI
   # Niezmienna tabela przykładów. Każdy wiersz jest Hashem z kluczami Symbol, także w wiadomościach.
@@ -8,11 +10,7 @@ module RbTransformersRLAI
   #   Dataset.new([{ 'text' => 'Ala ma kota' }])[0] # => { text: 'Ala ma kota' }
   class Dataset
     include Enumerable
-
-    # Wczytuje plik JSON Lines.
-    def self.from_jsonl(path)
-      new(File.foreach(path, encoding: 'UTF-8').reject { |line| line.strip.empty? }.map { |line| JSON.parse(line) })
-    end
+    extend DatasetFiles
 
     # Zwraca argument, jeśli jest zbiorem, albo tworzy zbiór z tablicy.
     def self.wrap(rows)
@@ -79,6 +77,16 @@ module RbTransformersRLAI
     # Powtarzalna losowa kolejność wierszy.
     def shuffle(seed:)
       self.class.new(@rows.shuffle(random: Random.new(seed)))
+    end
+
+    # Hash train i test z losowo wybranymi wierszami. test_size: udział zbioru testowego albo liczba wierszy.
+    def train_test_split(test_size:, seed: 42)
+      count = test_size.is_a?(Integer) ? test_size : (size * test_size).ceil
+      raise ConfigurationError, "test_size #{test_size} leaves no rows to train or test" unless count.between?(1,
+                                                                                                               size - 1)
+
+      rows = @rows.shuffle(random: Random.new(seed))
+      { train: self.class.new(rows.drop(count)), test: self.class.new(rows.first(count)) }
     end
   end
 end

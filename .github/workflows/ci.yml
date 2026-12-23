@@ -17,13 +17,16 @@ env:
 
 jobs:
   test:
-    name: Ruby ${{ matrix.ruby }}
-    runs-on: ubuntu-24.04
+    name: Ruby ${{ matrix.ruby }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         ruby: ['3.3', '3.4', '4.0']
+        os: [ubuntu-24.04]
+        include:
+          - { ruby: '4.0', os: ubuntu-24.04-arm }
     env:
       LIBTORCH: ${{ github.workspace }}/../libtorch/libtorch-2.15.0-cpu
       MAKEFLAGS: -j4
@@ -50,4 +53,11 @@ jobs:
       - run: bundle exec rubocop
       - run: bundle exec rake test
       - run: bundle exec ruby -Ilib examples/sft_dpo_reward.rb
+      - run: bundle exec ruby -Ilib examples/hugging_face_model.rb
+      - run: bundle exec ruby -Ilib examples/grpo.rb
+      - run: bundle exec ruby -Ilib examples/rloo_kto.rb
+      - run: bundle exec ruby -Ilib examples/lora.rb
+      - run: bundle exec ruby -Ilib examples/distillation.rb
+      - run: bundle exec ruby -Ilib examples/cli.rb
+      - run: bundle exec rake rdoc
       - run: gem build rbtransformersrl_ai.gemspec

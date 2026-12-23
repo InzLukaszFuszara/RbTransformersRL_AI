@@ -25,6 +25,8 @@ module RbTransformersRLAI
     option :device, 'cpu'
     option :pad_to_multiple_of
     option :disable_dropout, false
+    # Mniej pamięci za cenę dłuższego kroku, patrz Models::GradientCheckpointing.
+    option :gradient_checkpointing, false
 
     private
 

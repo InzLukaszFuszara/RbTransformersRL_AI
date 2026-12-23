@@ -1,0 +1,55 @@
+---
+{{ card_data }}
+---
+
+# Model Card for {{ model_name }}
+
+This model {% if base_model %}is a fine-tuned version of [{{ base_model }}](https://huggingface.co/{{ base_model }}){% else %}has been trained{% endif %}{% if dataset_name %} on the [{{ dataset_name }}](https://huggingface.co/datasets/{{ dataset_name }}) dataset{% endif %}{% if base_model %}. It has been trained{% endif %} using [RbTransformersRL_AI](https://github.com/InzLukaszFuszara/RbTransformersRL_AI), a Ruby port of [TRL](https://github.com/huggingface/trl).
+
+## Quick start
+
+```ruby
+require 'rbtransformersrl_ai'
+include RbTransformersRLAI
+
+{% if adapter %}
+model = Models::{{ 'SequenceClassifier' if reward else 'CausalLM' }}.from_pretrained('path/to/base/model')
+model.load_adapter('path/to/{{ model_name }}')
+{% else %}
+model = Models::{{ 'SequenceClassifier' if reward else 'CausalLM' }}.from_pretrained('path/to/{{ model_name }}')
+{% endif %}
+tokenizer = Tokenization::HuggingFaceTokenizer.from_pretrained('path/to/{{ model_name }}')
+{% if reward %}
+ids = tokenizer.encode('The capital of France is Paris.').ids
+puts model.forward(RbTorchAI.tensor([ids])).item
+{% else %}
+ids = tokenizer.encode('The capital of France is').ids
+puts tokenizer.decode(model.generate(ids, max_new_tokens: 64, eos_token_id: tokenizer.eos_token_id))
+{% endif %}
+```
+
+## Training procedure
+
+This model was trained with {{ method.name }}{% if method.paper_id %}, a method introduced in [{{ method.paper_title }}](https://huggingface.co/papers/{{ method.paper_id }}){% endif %}.
+
+### Framework versions
+
+{% for name, version in versions.items() %}
+- {{ name }}: {{ version }}
+{% endfor %}
+
+## Citations
+
+{% if citation %}
+Cite {{ method.name }} as:
+
+```bibtex
+{{ citation }}
+```
+
+{% endif %}
+Cite TRL as:
+
+```bibtex
+{{ trl_citation }}
+```

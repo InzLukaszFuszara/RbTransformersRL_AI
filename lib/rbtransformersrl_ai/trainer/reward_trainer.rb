@@ -26,7 +26,7 @@ module RbTransformersRLAI
     end
 
     def compute_loss(inputs, _num_items)
-      rewards = model.forward(inputs[:input_ids], attention_mask: inputs[:attention_mask])
+      rewards = score(inputs)
       chosen, rejected = TensorUtils.halves(rewards)
       record(rewards.detach, inputs)
       difference = chosen - rejected
@@ -34,6 +34,10 @@ module RbTransformersRLAI
       loss = Torch.log_sigmoid(difference).mean.neg
       coefficient = args.center_rewards_coefficient
       coefficient ? loss + ((chosen + rejected).square.mean * coefficient) : loss
+    end
+
+    def score(inputs)
+      TensorUtils.full_precision(model.forward(inputs[:input_ids], attention_mask: inputs[:attention_mask]))
     end
 
     def record(rewards, inputs)

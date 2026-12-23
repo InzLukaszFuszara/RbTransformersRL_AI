@@ -26,7 +26,8 @@ module RbTransformersRLAI
     def tokenize(row)
       ids = row.fetch_values(:chosen, :rejected).map do |answer|
         answer = DataUtils.ensure_suffix(answer, @tokenizer.eos_token) if answer.is_a?(String)
-        DataUtils.token_ids(@tokenizer, row.key?(:prompt) ? row[:prompt] + answer : answer)
+        DataUtils.token_ids(@tokenizer, row.key?(:prompt) ? row[:prompt] + answer : answer,
+                            **DataUtils.chat_options(row))
       end
       { chosen_ids: ids[0], rejected_ids: ids[1], **row.slice(:margin) }
     end

@@ -1,0 +1,14 @@
+# Konfiguracja dla polecenia: rbtrl sft --config examples/sft.yaml
+# Ścieżki są względem bieżącego katalogu. Argumenty polecenia mają pierwszeństwo przed plikiem.
+model_name_or_path: model
+dataset_name: dane.jsonl
+test_split_size: 0.25
+output_dir: wynik
+max_steps: 60
+learning_rate: 1e-2
+per_device_train_batch_size: 4
+eval_steps: 30
+report_to: [jsonl, csv]
+use_peft: true
+lora_r: 8
+lora_target_modules: all-linear
