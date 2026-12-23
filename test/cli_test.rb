@@ -53,9 +53,9 @@ class CLITest < Minitest::Test
     path(name)
   end
 
-  def train(command, *, rows: ROWS.fetch(command))
+  def train(command, *arguments, rows: ROWS.fetch(command))
     rbtrl(command, '--model_name_or_path', @model, '--dataset_name', dataset(rows), '--output_dir', path('wynik'),
-          '--max_steps', '2', '--logging_steps', '1', '--per_device_train_batch_size', '2', *)
+          '--max_steps', '2', '--logging_steps', '1', '--per_device_train_batch_size', '2', *arguments)
   end
 
   def parse(*argv, configs: [GRPOConfig])

@@ -16,14 +16,14 @@ module RbTransformersRLAI
 
       class << self
         # Wczytuje tokenizer.json. Pozostałe argumenty jak w new.
-        def from_file(path, **)
+        def from_file(path, **options)
           require 'tokenizers'
-          new(::Tokenizers::Tokenizer.from_file(path.to_s), **)
+          new(::Tokenizers::Tokenizer.from_file(path.to_s), **options)
         end
 
         # Wczytuje tokenizer, tokeny specjalne i szablon rozmowy z katalogu modelu Hugging Face.
         # Argumenty options zastępują wartości z plików.
-        def from_pretrained(directory, **)
+        def from_pretrained(directory, **options)
           settings = JSON.parse(File.read(File.join(directory, SETTINGS_FILE), encoding: 'UTF-8'))
           tokens = settings.select { |name, value| name.end_with?('_token') && value }
           tokens = tokens.to_h { |name, value| [name.to_sym, value.is_a?(Hash) ? value['content'] : value] }
@@ -31,7 +31,7 @@ module RbTransformersRLAI
           source = template_source(directory, settings)
           template = ChatTemplates::JinjaTemplate.new(source, **tokens) if source
           from_file(File.join(directory, FILE), settings: settings, chat_template: template,
-                                                **tokens.slice(:eos_token, :pad_token), **)
+                                                **tokens.slice(:eos_token, :pad_token), **options)
         end
 
         private
@@ -49,8 +49,8 @@ module RbTransformersRLAI
       end
 
       # tokenizer: obiekt Tokenizers::Tokenizer, settings: treść tokenizer_config.json zachowywana przy zapisie.
-      def initialize(tokenizer, settings: {}, **)
-        super(**)
+      def initialize(tokenizer, settings: {}, **options)
+        super(**options)
         @tokenizer = tokenizer
         @settings = settings
       end

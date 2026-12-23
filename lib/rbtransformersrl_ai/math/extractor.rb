@@ -25,7 +25,7 @@ module RbTransformersRLAI
           end
         end
         first
-      rescue Regexp::TimeoutError
+      rescue Patterns::TimeoutError
         first
       end
 
@@ -45,7 +45,7 @@ module RbTransformersRLAI
       def matches(text, pattern)
         found = []
         position = 0
-        while position <= text.length && (match = pattern.match(text, position))
+        while position <= text.length && (match = Patterns.match(pattern, text, position))
           found << match
           position = [match.end(0), match.begin(0) + 1].max
         end

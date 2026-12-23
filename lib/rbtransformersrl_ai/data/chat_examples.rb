@@ -27,8 +27,8 @@ module RbTransformersRLAI
     end
 
     # Jak apply_chat_template, ale przykład bez rozmowy zwraca bez zmian.
-    def maybe_apply_chat_template(example, tokenizer, **)
-      conversational?(example) ? apply_chat_template(example, tokenizer, **) : example
+    def maybe_apply_chat_template(example, tokenizer, **options)
+      conversational?(example) ? apply_chat_template(example, tokenizer, **options) : example
     end
 
     # Jak unpair_preference_dataset, ale zbiór bez kolumn chosen i rejected zwraca bez zmian.

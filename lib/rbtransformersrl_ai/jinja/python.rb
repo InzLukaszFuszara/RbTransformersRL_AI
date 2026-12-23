@@ -35,7 +35,7 @@ module RbTransformersRLAI
       # bool(value)
       def truthy?(value)
         case value
-        when nil, false, Undefined, 0, 0.0 then false
+        when nil, false, Undefined, 0 then false
         when String, Array, Hash then !value.empty?
         else true
         end

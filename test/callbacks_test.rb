@@ -5,8 +5,8 @@ require_relative 'test_helper'
 class CallbacksTest < Minitest::Test
   include TestSupport
 
-  def train(callback, directory, model: tiny_model, **)
-    args = SFTConfig.new(output_dir: directory, max_steps: 4, learning_rate: 1e-2, **)
+  def train(callback, directory, model: tiny_model, **options)
+    args = SFTConfig.new(output_dir: directory, max_steps: 4, learning_rate: 1e-2, **options)
     trainer = SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: [{ text: 'ala ma kota' }], args: args,
                              callbacks: [callback])
     trainer.train

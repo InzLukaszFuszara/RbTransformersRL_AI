@@ -47,10 +47,10 @@ class SafetensorsTest < Minitest::Test
 
   private
 
-  def in_file(tensors, **)
+  def in_file(tensors, **options)
     Dir.mktmpdir do |directory|
       path = File.join(directory, 'a.safetensors')
-      Safetensors.save(path, tensors, **)
+      Safetensors.save(path, tensors, **options)
       yield path
     end
   end

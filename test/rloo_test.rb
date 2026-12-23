@@ -9,15 +9,16 @@ class RLOOTest < Minitest::Test
   LETTERS = ->(completions:) { completions.map { |text| text.count('a').to_f } }
   LENGTHS = ->(completion_ids:) { completion_ids.map { |ids| ids.sum % 5 } }
 
-  def trainer(model: tiny_model, rows: PROMPTS, reward_funcs: LENGTHS, extra: {}, **)
+  def trainer(model: tiny_model, rows: PROMPTS, reward_funcs: LENGTHS, extra: {}, **options)
     args = RLOOConfig.new(learning_rate: 1e-2, per_device_train_batch_size: 4, num_generations: 4,
-                          max_completion_length: 5, logging_steps: 1, **)
+                          max_completion_length: 5, logging_steps: 1, **options)
     RLOOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: rows, reward_funcs: reward_funcs, args: args,
                     **extra)
   end
 
-  def advantages(scores, size, penalties: [0.0] * scores.length, **)
-    LeaveOneOut.new(weights: [1.0], **).call(scores.map { |score| [score] }, group_size: size, penalties: penalties)
+  def advantages(scores, size, penalties: [0.0] * scores.length, **options)
+    rows = scores.map { |score| [score] }
+    LeaveOneOut.new(weights: [1.0], **options).call(rows, group_size: size, penalties: penalties)
   end
 
   def test_leave_one_out

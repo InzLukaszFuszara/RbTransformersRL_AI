@@ -41,10 +41,7 @@ class Reader extends World {
 
   run(command, args) {
     const env = { ...process.env, OMP_NUM_THREADS: process.env.OMP_NUM_THREADS ?? '1' };
-    if (existsSync(HOME)) {
-      env.HOME = HOME;
-      env.PATH = `${join(HOME, '.local/opt/ruby/bin')}:${env.PATH}`;
-    }
+    if (existsSync(HOME)) env.HOME = HOME;
     return new Promise((resolve) => {
       execFile(command, args, { cwd: this.directory, env, maxBuffer: 2 ** 26 }, (error, stdout, stderr) =>
         resolve({ code: error ? (error.code ?? error.signal) : 0, stdout, stderr }),

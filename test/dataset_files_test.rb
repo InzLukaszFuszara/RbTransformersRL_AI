@@ -36,7 +36,8 @@ class DatasetFilesTest < Minitest::Test
 
   def test_nested_values_from_polars
     rows = [{ messages: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }] }]
-    frame = Polars::DataFrame.new(rows)
+    # Polars dla Ruby 3.1 i 3.2 przyjmuje w zagnieżdżonych Hash tylko klucze String.
+    frame = Polars::DataFrame.new(JSON.parse(JSON.generate(rows)))
     assert_equal rows, Dataset.from_polars(frame).to_a
     assert_equal rows, Dataset.from_polars(frame.lazy).to_a
   end

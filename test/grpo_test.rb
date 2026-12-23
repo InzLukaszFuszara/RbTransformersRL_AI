@@ -9,9 +9,9 @@ class GRPOTest < Minitest::Test
   LETTERS = ->(completions:) { completions.map { |text| text.count('a').to_f } }
   LENGTHS = ->(completion_ids:) { completion_ids.map { |ids| ids.sum % 5 } }
 
-  def trainer(model: tiny_model, rows: PROMPTS, reward_funcs: LENGTHS, extra: {}, **)
+  def trainer(model: tiny_model, rows: PROMPTS, reward_funcs: LENGTHS, extra: {}, **options)
     args = GRPOConfig.new(learning_rate: 1e-2, per_device_train_batch_size: 4, num_generations: 4,
-                          max_completion_length: 5, logging_steps: 1, **)
+                          max_completion_length: 5, logging_steps: 1, **options)
     GRPOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: rows, reward_funcs: reward_funcs, args: args,
                     **extra)
   end

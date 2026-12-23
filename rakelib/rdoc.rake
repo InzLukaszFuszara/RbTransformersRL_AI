@@ -11,7 +11,7 @@ task :rdoc do
   Dir.mktmpdir do |directory|
     FileUtils.cp_r(%w[lib README.md CHANGELOG.md ROADMAP.md docs], directory)
     Dir.glob(File.join(directory, 'lib/**/*.rb')).each do |file|
-      source = File.read(file).gsub(/^( *)option :(\w+)(?:, (.*))?$/) do
+      source = File.read(file, encoding: 'UTF-8').gsub(/^( *)option :(\w+)(?:, (.*))?$/) do
         indent, name, default = Regexp.last_match.captures
         ['# ', "# Domyślnie: +#{(default || 'nil').delete_suffix('.freeze')}+", "attr_reader :#{name}"]
           .map { |line| "#{indent}#{line}\n" }.join

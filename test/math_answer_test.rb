@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require 'minitest/mock'
 
 # Porównuje MathAnswer z biblioteką math-verify, której wyniki zapisał tools/math_reference.py.
 class MathAnswerTest < Minitest::Test
@@ -62,6 +63,15 @@ class MathAnswerTest < Minitest::Test
     end
   end
 
+  def test_slow_patterns_are_stopped
+    with_timeout(0.2) do
+      slow = MathAnswer::Patterns.send(:compile, '\A(?<expr>(a|a)+)\k<expr>\z')
+      MathAnswer::Patterns.stub(:answer, [[0, slow, :plain]]) do
+        assert_nil MathAnswer::Extractor.new(solution: false).call("#{'a' * 60}b")
+      end
+    end
+  end
+
   def test_rewards
     messages = ['', '</think>\boxed{5}', '</think>\boxed{4}'].map do |text|
       [{ role: 'assistant', content: "\\boxed{4}#{text}" }]
@@ -78,5 +88,17 @@ class MathAnswerTest < Minitest::Test
                          completion_ids: cases.map { |_, length| [1] * length })
     REFERENCE[:cosine].zip(actual) { |expected, value| assert_in_delta expected, value, 1e-9 }
     assert_equal [nil], reward.call(completions: ['\boxed{4}'], solution: ['nic'], completion_ids: [[1]])
+  end
+
+  private
+
+  def with_timeout(seconds)
+    patterns = MathAnswer::Patterns
+    original = patterns.send(:remove_const, :TIMEOUT)
+    patterns.const_set(:TIMEOUT, seconds)
+    yield
+  ensure
+    patterns.send(:remove_const, :TIMEOUT)
+    patterns.const_set(:TIMEOUT, original)
   end
 end

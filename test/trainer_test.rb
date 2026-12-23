@@ -34,8 +34,8 @@ class TrainerTest < Minitest::Test
     def on_save(_trainer, directory) = @events << [:save, File.basename(directory)]
   end
 
-  def trainer(model: tiny_model, callbacks: [], eval_dataset: nil, **)
-    args = SFTConfig.new(learning_rate: 1e-2, per_device_train_batch_size: 2, **)
+  def trainer(model: tiny_model, callbacks: [], eval_dataset: nil, **options)
+    args = SFTConfig.new(learning_rate: 1e-2, per_device_train_batch_size: 2, **options)
     SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: ROWS, eval_dataset: eval_dataset,
                    callbacks: callbacks, args: args)
   end

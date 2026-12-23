@@ -39,7 +39,8 @@ module RbTransformersRLAI
         if (rewards = @options[RewardOptions]) then reward_options(rewards)
         elsif (teacher = @options[TeacherOptions])
           { teacher_model: Models::CausalLM.from_pretrained(teacher.teacher_model_name_or_path, dtype: dtype) }
-        else {}
+        else
+          {}
         end
       end
 

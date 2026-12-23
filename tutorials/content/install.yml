@@ -1,32 +1,21 @@
 intro:
   pl: |
-    Tutoriale działają na Linuksie x86_64 i ARM64, na samym procesorze. Potrzebujesz Ruby 3.3 lub nowszego, kompilatora C++20, `make`, `git`,
+    Tutoriale działają na Linuksie x86_64 i ARM64, na samym procesorze. Potrzebujesz Ruby 3.1 lub nowszego, kompilatora C++20, `make`, `git`,
     `curl` i Pythona 3 z `pip`, który tylko pobiera LibTorch. Na Ubuntu 24.04 zainstaluj:
-    `sudo apt install build-essential git curl python3-pip ruby libssl-dev libyaml-dev zlib1g-dev libffi-dev`.
+    `sudo apt install build-essential git curl python3-pip ruby-full`.
+    Jeśli `ruby -v` pokazuje wersję starszą niż 3.1, zainstaluj nowszą, na przykład przez [rbenv](https://github.com/rbenv/rbenv).
     Na Windows użyj WSL 2.
 
     Wszystkie polecenia wykonaj w jednym oknie terminala. Całość trwa kilkanaście minut i zajmuje kilka gigabajtów.
   en: |
-    The tutorials run on Linux x86_64 and ARM64, on the processor alone. You need Ruby 3.3 or newer, a C++20 compiler, `make`, `git`, `curl`, and
+    The tutorials run on Linux x86_64 and ARM64, on the processor alone. You need Ruby 3.1 or newer, a C++20 compiler, `make`, `git`, `curl`, and
     Python 3 with `pip`, which only downloads LibTorch. On Ubuntu 24.04 install:
-    `sudo apt install build-essential git curl python3-pip ruby libssl-dev libyaml-dev zlib1g-dev libffi-dev`.
+    `sudo apt install build-essential git curl python3-pip ruby-full`.
+    If `ruby -v` shows a version older than 3.1, install a newer one, for example with [rbenv](https://github.com/rbenv/rbenv).
     On Windows use WSL 2.
 
     Run all commands in the same terminal window. Everything takes ten to twenty minutes and a few gigabytes of disk space.
 steps:
-  - title: { pl: "Ruby 3.3 lub nowszy", en: Ruby 3.3 or newer }
-    text:
-      pl: |
-        Sprawdź wersję poleceniem `ruby -v`. Jeśli masz 3.3 lub nowszą, pomiń ten krok. Ubuntu 24.04 ma starszą, więc zbuduj nowszą w katalogu
-        domowym. Ostatnie polecenie sprawia, że nowe okna terminala też jej użyją.
-      en: |
-        Check the version with `ruby -v`. If you have 3.3 or newer, skip this step. Ubuntu 24.04 has an older one, so build a newer one in your home
-        directory. The last command makes new terminal windows use it too.
-    code: |
-      git clone --depth 1 https://github.com/rbenv/ruby-build
-      ruby-build/bin/ruby-build 3.4.13 "$HOME/.local/opt/ruby"
-      export PATH="$HOME/.local/opt/ruby/bin:$PATH"
-      echo 'export PATH="$HOME/.local/opt/ruby/bin:$PATH"' >> ~/.bashrc
   - title: { pl: Pobierz LibTorch, en: Download LibTorch }
     text:
       pl: |
