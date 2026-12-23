@@ -5,9 +5,10 @@ dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO, KTO), uczenie przez w
 destylację i modele nagrody. Obliczenia wykonuje [RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch,
 bez Pythona.
 
-Wersja 1.0.0.rc1 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer`, `RewardTrainer`,
+Wersja 1.0.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer`, `RewardTrainer`,
 `DistillationTrainer` i metody eksperymentalne (GKD, ORPO, CPO, Online DPO) oraz modele Llama, Qwen2 i Qwen3 w formacie
-Hugging Face, także z adapterami LoRA. Trening można też uruchomić poleceniem `rbtrl`.
+Hugging Face, także z adapterami LoRA. Trening można też uruchomić poleceniem `rbtrl`. Działanie sprawdzono na CPU,
+a na GPU jeszcze nie.
 
 [Samouczek](docs/samouczek.md) ([English](docs/tutorial.md)) | [Zgodność z TRL](docs/zgodnosc-z-trl.md) |
 [Plan rozwoju](ROADMAP.md)

@@ -1,7 +1,8 @@
 # Dziennik zmian
 
-## Niewydane
+## 1.0.0
 
+* Pierwsza stabilna wersja, taka sama w działaniu jak 1.0.0.rc1. GPU jeszcze nie sprawdzono.
 * Poprawka testów: szablony Llama 3.2 wstawiają dzisiejszą datę, więc testy przechodziły tylko w dniu zapisania wyników.
 * Próba na prawdziwych wagach SmolLM2 i Qwen2.5 oraz testy na ARM64.
 
