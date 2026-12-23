@@ -33,9 +33,9 @@ end
 def ids(random, count) = Array.new(count) { random.rand(10...4096) }
 def model = Models::CausalLM.new(Models::TransformerConfig.new(**CONFIG))
 
-def training(type, config, rows, **)
+def training(type, config, rows, **options)
   clock = Clock.new
-  args = config.new(max_steps: STEPS, per_device_train_batch_size: 4, logging_steps: 100, max_length: LENGTH, **)
+  args = config.new(max_steps: STEPS, per_device_train_batch_size: 4, logging_steps: 100, max_length: LENGTH, **options)
   type.new(model: model, tokenizer: Tokenization::ByteTokenizer.new, train_dataset: rows, args: args,
            callbacks: [clock]).train
   clock.median

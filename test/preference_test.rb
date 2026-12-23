@@ -8,8 +8,8 @@ class PreferenceTest < Minitest::Test
   PAIRS = [{ prompt: 'Niebo jest', chosen: ' niebieskie', rejected: ' zielone' },
            { prompt: '2+2=', chosen: '4', rejected: 'pięć' }].freeze
 
-  def dpo(model: tiny_model, ref_model: nil, eval_dataset: nil, **)
-    args = DPOConfig.new(max_steps: 3, learning_rate: 1e-2, logging_steps: 1, **)
+  def dpo(model: tiny_model, ref_model: nil, eval_dataset: nil, **options)
+    args = DPOConfig.new(max_steps: 3, learning_rate: 1e-2, logging_steps: 1, **options)
     DPOTrainer.new(model: model, ref_model: ref_model, tokenizer: tokenizer, train_dataset: PAIRS,
                    eval_dataset: eval_dataset, args: args)
   end

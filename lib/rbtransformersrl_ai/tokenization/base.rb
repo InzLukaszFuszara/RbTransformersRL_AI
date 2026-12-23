@@ -38,24 +38,24 @@ module RbTransformersRLAI
 
       # Tekst rozmowy zgodny z szablonem. Argumenty jak w ChatTemplates::JinjaTemplate#render; chat_template
       # zastępuje szablon tokenizera.
-      def apply_chat_template(messages, chat_template: self.chat_template, **)
-        render(chat_template, messages, **).text
+      def apply_chat_template(messages, chat_template: self.chat_template, **options)
+        render(chat_template, messages, **options).text
       end
 
       # Tokenizuje rozmowę. Zwraca input_ids i assistant_masks (1 dla tokenów odpowiedzi asystenta, które
       # szablon zaznacza blokami generation). Argumenty jak w apply_chat_template.
-      def encode_chat(messages, chat_template: self.chat_template, **)
-        rendered = render(chat_template, messages, **)
+      def encode_chat(messages, chat_template: self.chat_template, **options)
+        rendered = render(chat_template, messages, **options)
         encoding = encode(rendered.text, add_special_tokens: false)
         { input_ids: encoding.ids, assistant_masks: assistant_mask(encoding.offsets, rendered.assistant_spans) }
       end
 
       private
 
-      def render(template, messages, **)
+      def render(template, messages, **options)
         raise ConfigurationError, 'The tokenizer has no chat template' unless template
 
-        template.render(messages, **)
+        template.render(messages, **options)
       end
 
       def fetch_id(token)

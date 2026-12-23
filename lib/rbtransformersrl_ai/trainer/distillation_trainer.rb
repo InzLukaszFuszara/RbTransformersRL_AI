@@ -11,8 +11,8 @@ module RbTransformersRLAI
     include RolloutBuffer
     include Teacher
 
-    def initialize(teacher_model:, args: DistillationConfig.new, **)
-      super(args: args, **)
+    def initialize(teacher_model:, args: DistillationConfig.new, **options)
+      super(args: args, **options)
       prepare_teacher(teacher_model)
     end
 

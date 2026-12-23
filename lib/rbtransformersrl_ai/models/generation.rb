@@ -121,16 +121,16 @@ module RbTransformersRLAI
       # Dopisuje tokeny do każdego promptu (tablice identyfikatorów, mogą mieć różne długości) i zwraca tablice nowych
       # identyfikatorów, każdą do pierwszego tokenu eos_token_id włącznie. eos_token_id: liczba, tablica albo nil.
       # Pozostałe argumenty jak w Sampling.new, z temperature: 0.
-      def generate_batch(prompts, max_new_tokens:, eos_token_id: nil, temperature: 0, **)
+      def generate_batch(prompts, max_new_tokens:, eos_token_id: nil, temperature: 0, **options)
         raise ArgumentError, 'every prompt must have at least one token' if prompts.empty? || prompts.any?(&:empty?)
 
-        sampling = Sampling.new(temperature: temperature, **)
+        sampling = Sampling.new(temperature: temperature, **options)
         Torch::NoGradGuard.new { extend_prompts(prompts, sampling, max_new_tokens, Array(eos_token_id)) }
       end
 
       # Jak generate_batch dla jednego promptu.
-      def generate(prompt_ids, **)
-        generate_batch([prompt_ids], **).first
+      def generate(prompt_ids, **options)
+        generate_batch([prompt_ids], **options).first
       end
 
       private

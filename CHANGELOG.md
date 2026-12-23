@@ -1,7 +1,8 @@
 # Dziennik zmian
 
-## Niewydane
+## 1.1.0
 
+* Gem działa na Ruby od 3.1 do 4.0. Wcześniej wymagał co najmniej 3.3.
 * [35 tutoriali](https://inzlukaszfuszara.github.io/RbTransformersRL_AI/) po polsku i po angielsku. Scenariusze Cucumber
   wykonują każdy z nich.
 * Poprawka: `save_model` i wczytywanie plików z polskimi znakami działają też w terminalu bez UTF-8 (`LC_ALL=C`).

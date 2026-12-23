@@ -11,8 +11,8 @@ module RbTransformersRLAI
     end
 
     # Identyfikatory tokenów tekstu albo listy wiadomości.
-    def token_ids(tokenizer, input, **)
-      input.is_a?(String) ? tokenizer.encode(input).ids : tokenizer.encode_chat(input, **)[:input_ids]
+    def token_ids(tokenizer, input, **options)
+      input.is_a?(String) ? tokenizer.encode(input).ids : tokenizer.encode_chat(input, **options)[:input_ids]
     end
 
     # Argumenty szablonu rozmowy: options i kolumny tools oraz chat_template_kwargs.

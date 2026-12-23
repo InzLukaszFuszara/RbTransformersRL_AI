@@ -10,14 +10,14 @@ class KTOTest < Minitest::Test
           { prompt: '2+2=', completion: '4', label: true },
           { prompt: '2+3=', completion: 'pięć i pół', label: false }].freeze
 
-  def trainer(model: tiny_model, rows: ROWS, extra: {}, **)
-    args = KTOConfig.new(learning_rate: 1e-2, per_device_train_batch_size: 2, logging_steps: 1, **)
+  def trainer(model: tiny_model, rows: ROWS, extra: {}, **options)
+    args = KTOConfig.new(learning_rate: 1e-2, per_device_train_batch_size: 2, logging_steps: 1, **options)
     KTOTrainer.new(model: model, tokenizer: tokenizer, train_dataset: rows, args: args, **extra)
   end
 
-  def preprocess(rows, shuffle: false, **)
-    KTOPreprocessor.new(tokenizer, KTOConfig.new(per_device_train_batch_size: 2, **)).call(Dataset.new(rows),
-                                                                                           shuffle: shuffle)
+  def preprocess(rows, shuffle: false, **options)
+    KTOPreprocessor.new(tokenizer, KTOConfig.new(per_device_train_batch_size: 2, **options)).call(Dataset.new(rows),
+                                                                                                  shuffle: shuffle)
   end
 
   def decode(ids)

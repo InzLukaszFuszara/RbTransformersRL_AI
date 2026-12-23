@@ -8,8 +8,8 @@ module RbTransformersRLAI
   class GKDTrainer < BaseTrainer
     include Teacher
 
-    def initialize(teacher_model:, args: GKDConfig.new, **)
-      super(args: args, **)
+    def initialize(teacher_model:, args: GKDConfig.new, **options)
+      super(args: args, **options)
       prepare_teacher(teacher_model)
       @collator = SFTCollator.new(pad_token_id: tokenizer.pad_token_id, padding_free: false,
                                   pad_to_multiple_of: args.pad_to_multiple_of)

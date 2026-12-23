@@ -54,8 +54,8 @@ module RbTransformersRLAI
       logprobs ? { sampling_logps: pad(logprobs, 0.0, dtype: :float32) } : {}
     end
 
-    def pad(rows, value, **)
-      TensorUtils.pad(rows, padding_value: value, pad_to_multiple_of: @args.pad_to_multiple_of, **)
+    def pad(rows, value, **options)
+      TensorUtils.pad(rows, padding_value: value, pad_to_multiple_of: @args.pad_to_multiple_of, **options)
                  .to(device: @args.device)
     end
 

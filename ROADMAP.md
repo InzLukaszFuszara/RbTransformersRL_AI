@@ -23,6 +23,7 @@ Kryteria odbioru każdej wersji:
 | 0.8.0 | `DistillationTrainer` i metody eksperymentalne | gotowa |
 | 0.9.0 | Wiersz poleceń i narzędzia | gotowa |
 | 1.0.0 | Audyt zgodności i stabilne API | gotowa |
+| 1.1.0 | Ruby od 3.1 do 4.0 | gotowa |
 
 ### 0.1.0 — podstawy i SFT
 
@@ -92,9 +93,15 @@ Kryteria odbioru każdej wersji:
 * [x] Testy na ARM64 w CI
 * [x] Próba na prawdziwych wagach z Hugging Face (CPU): SmolLM2-135M-Instruct i Qwen2.5-0.5B-Instruct
 
-## Po 1.0
+### 1.1.0 — starsze wersje Ruby
 
-* [ ] Próba na GPU: potrzebna karta NVIDIA. Znalezione błędy trafią do wersji 1.0.x
+* [x] Ruby 3.1 i 3.2, najstarsze obsługiwane przez `rbtorch_ai`
+* [x] Testy w CI na Ruby 3.1, 3.2, 3.3, 3.4 i 4.0
+* [x] Instalacja z pakietem Ruby z Ubuntu 24.04
+
+## Dalsze plany
+
+* [ ] Próba na GPU: potrzebna karta NVIDIA
 
 ## Poza planem do 1.0
 

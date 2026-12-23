@@ -1,11 +1,16 @@
 # frozen_string_literal: true
 
+require 'timeout'
+
 module RbTransformersRLAI
   module MathAnswer
     # Wzorce miejsc, w których stoi wynik (math_verify/parser.py). Mniejszy priorytet jest sprawdzany wcześniej.
     module Patterns
       # Najdłuższy czas dopasowania jednego wzorca w sekundach.
       TIMEOUT = 5
+      # Ruby 3.1 nie ma limitu czasu w Regexp, więc pilnuje go Timeout.
+      REGEXP_TIMEOUT = Regexp.respond_to?(:timeout)
+      TimeoutError = REGEXP_TIMEOUT ? Regexp::TimeoutError : Timeout::Error
       NUMBER = '(?<!\d)(?:(?<integer1>-?[1-9]\d{0,2}(?:[ ,]\d{3})+)(?<decimal1>\.\d+)?|' \
                '(?<integer2>-?\d+)(?<decimal2>[.,]\d+)|(?<decimal3>\.\d+)|(?<integer3>-?\d+))' \
                '(?<percent>\s*(?:%|[Pp]ercent|\s*[Pp]ercentage|\s*[Pp]ct))?'
@@ -26,7 +31,7 @@ module RbTransformersRLAI
       FRACTION = '-?\\\\frac\{-?\d+(?:[.,]\d+)?\}\{-?\d+(?:[.,]\d+)?\}'
       # Wyrażenia wymienione po kolei: pierwsze i do 5 następnych.
       FOLLOWING = 5
-      private_constant(*constants(false))
+      private_constant(*(constants(false) - [:TimeoutError]))
 
       module_function
 
@@ -73,7 +78,13 @@ module RbTransformersRLAI
       end
 
       def compile(source, options = Regexp::MULTILINE)
-        Regexp.new(source, options, timeout: TIMEOUT)
+        REGEXP_TIMEOUT ? Regexp.new(source, options, timeout: TIMEOUT) : Regexp.new(source, options)
+      end
+
+      def match(pattern, text, position)
+        return pattern.match(text, position) if REGEXP_TIMEOUT
+
+        Timeout.timeout(TIMEOUT) { pattern.match(text, position) }
       end
       private_class_method :latex, :anchored, :boxed, :sequence, :environment, :compile
     end

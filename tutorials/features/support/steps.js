@@ -156,11 +156,9 @@ step(
     await mkdir(this.directory, { recursive: true });
     await writeFile(join(this.directory, 'sources.tar'), sources());
 
-    // Pierwszy krok jest tylko dla starszych wersji Ruby.
-    const { stdout: recent } = await this.run('ruby', ['-e', "print Gem.ruby_version >= Gem::Version.new('3.3')"]);
     const sections = await this.page.locator('.step').all();
     const commands = [];
-    for (const section of sections.slice(recent === 'true' ? 1 : 0)) commands.push(await this.copyCode(section));
+    for (const section of sections) commands.push(await this.copyCode(section));
     const script = useSources(commands.join('\n'));
     assert.match(script, /^tar -xf sources\.tar$/m);
     const { code, stdout, stderr } = await this.run('bash', ['-ec', script]);

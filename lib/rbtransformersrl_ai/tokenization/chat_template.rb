@@ -44,14 +44,14 @@ module RbTransformersRLAI
 
       # add_generation_prompt dopisuje nagłówek odpowiedzi asystenta, a continue_final_message ucina tekst na końcu
       # treści ostatniej wiadomości. tools: lista opisów funkcji; pozostałe argumenty trafiają do szablonu.
-      def render(messages, add_generation_prompt: false, continue_final_message: false, tools: nil, **)
+      def render(messages, add_generation_prompt: false, continue_final_message: false, tools: nil, **options)
         raise ArgumentError, 'Use either add_generation_prompt or continue_final_message' \
           if add_generation_prompt && continue_final_message
 
         messages = messages.map { |message| normalize(message) }
         messages = tag_last(messages) if continue_final_message
         result = @template.render(**variables, messages: messages, tools: tools, documents: nil,
-                                               add_generation_prompt: add_generation_prompt, **)
+                                               add_generation_prompt: add_generation_prompt, **options)
         text = continue_final_message ? cut(result.text) : result.text
         Rendered.new(text, result.spans.map { |first, last| [first, [last, text.length].min] })
       end

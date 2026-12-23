@@ -5,7 +5,7 @@ dostrajanie nadzorowane (SFT), uczenie z preferencji (DPO, KTO), uczenie przez w
 destylację i modele nagrody. Obliczenia wykonuje [RbTorch_AI](https://rubygems.org/gems/rbtorch_ai), czyli LibTorch,
 bez Pythona.
 
-Wersja 1.0.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer`, `RewardTrainer`,
+Wersja 1.1.0 obejmuje `SFTTrainer`, `DPOTrainer`, `KTOTrainer`, `GRPOTrainer`, `RLOOTrainer`, `RewardTrainer`,
 `DistillationTrainer` i metody eksperymentalne (GKD, ORPO, CPO, Online DPO) oraz modele Llama, Qwen2 i Qwen3 w formacie
 Hugging Face, także z adapterami LoRA. Trening można też uruchomić poleceniem `rbtrl`. Działanie sprawdzono na CPU,
 a na GPU jeszcze nie.
@@ -16,10 +16,8 @@ a na GPU jeszcze nie.
 
 ## Instalacja
 
-Potrzebujesz Ruby 3.3 lub nowszego oraz LibTorch 2.15.0 i kompilatora C++20 dla `rbtorch_ai`
-([instrukcja](https://github.com/InzLukaszFuszara/RbTorch_AI/blob/main/BUILDING_LINUX.md)). Pakiet
-`ruby-full` z Ubuntu 24.04 to Ruby 3.2, za stary dla tego gema. Zainstaluj nowszy, na przykład przez
-[rbenv](https://github.com/rbenv/rbenv) lub [ruby-build](https://github.com/rbenv/ruby-build). Gem nie jest jeszcze
+Potrzebujesz Ruby 3.1 lub nowszego oraz LibTorch 2.15.0 i kompilatora C++20 dla `rbtorch_ai`
+([instrukcja](https://github.com/InzLukaszFuszara/RbTorch_AI/blob/main/BUILDING_LINUX.md)). Gem nie jest jeszcze
 opublikowany na RubyGems, więc wskaż repozytorium w pliku Gemfile:
 
 ```ruby

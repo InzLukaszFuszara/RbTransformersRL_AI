@@ -19,7 +19,7 @@ Gem::Specification.new do |spec|
     rbtorch_ai compiles a native extension during installation and needs LibTorch and a C++20 compiler.
   TEXT
   spec.homepage = 'https://github.com/InzLukaszFuszara/RbTransformersRL_AI'
-  spec.required_ruby_version = '>= 3.3'
+  spec.required_ruby_version = '>= 3.1'
   spec.bindir = 'exe'
   spec.executables = ['rbtrl']
   spec.files = Dir['lib/**/*.{rb,jinja,bib}', 'exe/*', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE',

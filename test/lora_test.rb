@@ -10,16 +10,16 @@ class LoraTest < Minitest::Test
            { prompt: '2+2=', chosen: '4', rejected: 'pięć' }].freeze
   IDS = [[1, 2, 3, 4]].freeze
 
-  def lora(**) = LoraConfig.new(r: 4, **)
+  def lora(**options) = LoraConfig.new(r: 4, **options)
   def logits(model) = flat(model.forward(T.tensor(IDS)))
 
-  def sft(model: tiny_model, peft_config: lora, **)
-    args = SFTConfig.new(learning_rate: 1e-2, per_device_train_batch_size: 2, logging_steps: 1, **)
+  def sft(model: tiny_model, peft_config: lora, **options)
+    args = SFTConfig.new(learning_rate: 1e-2, per_device_train_batch_size: 2, logging_steps: 1, **options)
     SFTTrainer.new(model: model, tokenizer: tokenizer, train_dataset: TEXTS, args: args, peft_config: peft_config)
   end
 
-  def dpo(model:, peft_config: nil, ref_model: nil, **)
-    args = DPOConfig.new(max_steps: 3, learning_rate: 1e-2, logging_steps: 1, **)
+  def dpo(model:, peft_config: nil, ref_model: nil, **options)
+    args = DPOConfig.new(max_steps: 3, learning_rate: 1e-2, logging_steps: 1, **options)
     DPOTrainer.new(model: model, ref_model: ref_model, tokenizer: tokenizer, train_dataset: PAIRS, args: args,
                    peft_config: peft_config)
   end

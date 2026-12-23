@@ -7,8 +7,8 @@ class SftTest < Minitest::Test
 
   CHAT = [{ role: 'user', content: 'Hej' }, { role: 'assistant', content: 'Cześć' }].freeze
 
-  def prepare(rows, formatting_func: nil, **)
-    SFTPreprocessor.new(tokenizer, SFTConfig.new(**), formatting_func: formatting_func)
+  def prepare(rows, formatting_func: nil, **options)
+    SFTPreprocessor.new(tokenizer, SFTConfig.new(**options), formatting_func: formatting_func)
                    .call(Dataset.new(rows))
   end
 

@@ -11,8 +11,8 @@ module RbTransformersRLAI
 
     # rollout_func: zastępuje generowanie; dostaje prompty i trenera, a zwraca Hash z prompt_ids i completion_ids oraz
     # opcjonalnie env_mask, logprobs i kolumnami dla funkcji nagrody.
-    def initialize(args:, rollout_func: nil, **)
-      super(args: args, **)
+    def initialize(args:, rollout_func: nil, **options)
+      super(args: args, **options)
       @batches = RolloutBatches.new(args, tokenizer.pad_token_id)
       @rollout = Rollout.new(self, rollout_func)
       callbacks << RolloutLogCallback.new(args.num_completions_to_print) if args.log_completions

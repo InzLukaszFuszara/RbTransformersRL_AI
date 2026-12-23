@@ -15,10 +15,10 @@ module TestSupport
     @tokenizer ||= Tokenization::ByteTokenizer.new
   end
 
-  def tiny_model(seed: 0, **)
+  def tiny_model(seed: 0, **options)
     T.manual_seed(seed)
     defaults = { vocab_size: tokenizer.vocab_size, hidden_size: 16, num_hidden_layers: 1, num_attention_heads: 2 }
-    Models::CausalLM.new(Models::TransformerConfig.new(**defaults, **))
+    Models::CausalLM.new(Models::TransformerConfig.new(**defaults, **options))
   end
 
   def flat(tensor)
