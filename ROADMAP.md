@@ -22,7 +22,7 @@ Kryteria odbioru każdej wersji:
 | 0.7.0 | LoRA | gotowa |
 | 0.8.0 | `DistillationTrainer` i metody eksperymentalne | gotowa |
 | 0.9.0 | Wiersz poleceń i narzędzia | gotowa |
-| 1.0.0 | Audyt zgodności i stabilne API | wersja próbna 1.0.0.rc1 |
+| 1.0.0 | Audyt zgodności i stabilne API | gotowa |
 
 ### 0.1.0 — podstawy i SFT
 
@@ -91,7 +91,10 @@ Kryteria odbioru każdej wersji:
 * [x] Dokumentacja RDoc (`rake rdoc`) i samouczek po [polsku](docs/samouczek.md) i [angielsku](docs/tutorial.md)
 * [x] Testy na ARM64 w CI
 * [x] Próba na prawdziwych wagach z Hugging Face (CPU): SmolLM2-135M-Instruct i Qwen2.5-0.5B-Instruct
-* [ ] Próba na GPU: potrzebna karta NVIDIA
+
+## Po 1.0
+
+* [ ] Próba na GPU: potrzebna karta NVIDIA. Znalezione błędy trafią do wersji 1.0.x
 
 ## Poza planem do 1.0
 
