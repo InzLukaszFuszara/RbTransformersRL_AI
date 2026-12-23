@@ -185,8 +185,9 @@ trainer.completions.first # prompt, odpowiedź, nagrody i przewaga z ostatniego 
 ```
 
 * Funkcja nagrody dostaje argumenty nazwane: `prompts`, `completions`, `completion_ids`, kolumny zbioru, `trainer`
-  i `log_metric`. Lambda wymienia tylko potrzebne. Zwraca liczbę na odpowiedź albo `nil`, gdy jej nie ocenia. W rozmowach
-  odpowiedź ma postać `[{ role: 'assistant', content: '...' }]`.
+  i `log_metric`. Lambda wymienia tylko potrzebne. Zwraca liczbę na odpowiedź albo `nil`, gdy jej nie ocenia. Wynikiem
+  może być też tensor, np. nagrody z [rbmujocogym_ai](https://rubygems.org/gems/rbmujocogym_ai); NaN działa jak `nil`.
+  W rozmowach odpowiedź ma postać `[{ role: 'assistant', content: '...' }]`.
 * Funkcją nagrody może być też `Models::SequenceClassifier`.
 * `per_device_train_batch_size` liczy odpowiedzi, nie prompty. Zbiór musi mieć co najmniej
   `generation_batch_size / num_generations` promptów, a niepełna grupa na końcu epoki jest pomijana.

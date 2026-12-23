@@ -1,5 +1,14 @@
 # Dziennik zmian
 
+## 1.1.1
+
+Poprawki współpracy z gemami rbmujocogym_ai i rbtorchrl_ai.
+
+* Funkcja nagrody może zwrócić tensor, np. wynik `compute_reward` albo `step` z rbmujocogym_ai, albo tablicę tensorów
+  z jedną liczbą. Wcześniej trenery zgłaszały `NoMethodError`. NaN oznacza brak nagrody, tak jak `nil`.
+* `deep_copy` w `CausalLM` i `SequenceClassifier`. Dzięki temu funkcje straty z rbtorchrl_ai mogą utworzyć sieć docelową
+  z modelu językowego.
+
 ## 1.1.0
 
 * Gem działa na Ruby od 3.1 do 4.0. Wcześniej wymagał co najmniej 3.3.

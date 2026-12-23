@@ -64,11 +64,19 @@ module RbTransformersRLAI
 
     def column(entry, arguments)
       expected = arguments.fetch(:completions).length
-      rewards = entry.function.call(**(entry.accepted ? arguments.slice(*entry.accepted) : arguments)).to_a
+      rewards = entry.function.call(**(entry.accepted ? arguments.slice(*entry.accepted) : arguments))
+      rewards = rewards.is_a?(Torch::Tensor) ? TensorUtils.to_flat_a(rewards) : rewards.to_a
       raise ArgumentError, "Reward function #{entry.name} returned #{rewards.length} rewards, expected #{expected}" \
         if rewards.length != expected
 
-      rewards.map { |reward| reward&.to_f }
+      rewards.map { |reward| number(reward) }
+    end
+
+    # W tensorze nie ma nil, więc brak nagrody oznacza w nim NaN, jak w TRL.
+    def number(reward)
+      reward = reward.item if reward.is_a?(Torch::Tensor)
+      reward = reward&.to_f
+      reward unless reward&.nan?
     end
 
     def model_rewards(model, tokenizer, chat_options, arguments)
