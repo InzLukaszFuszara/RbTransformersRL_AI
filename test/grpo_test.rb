@@ -40,6 +40,20 @@ class GRPOTest < Minitest::Test
                  trainer(gradient_accumulation_steps: 2, steps_per_generation: 1, num_train_epochs: 1).train.global_step
   end
 
+  # Nagrody środowisk (np. rbmujocogym_ai) i strat są tensorami.
+  def test_tensor_rewards
+    expected = [[1.5], [nil], [-2.0]]
+    [T.tensor([1.5, Float::NAN, -2.0], dtype: :float64), T.tensor([[1.5], [Float::NAN], [-2.0]]),
+     [T.tensor(1.5), nil, T.tensor([-2.0])], [1.5, Float::NAN, -2]].each do |rewards|
+      functions = RewardFunctions.new(->(**) { rewards }, tokenizer: tokenizer)
+      assert_equal expected, functions.call(completions: %w[a b c])
+    end
+    functions = RewardFunctions.new(->(**) { T.ones([3, 2]) }, tokenizer: tokenizer)
+    assert_raises(ArgumentError) { functions.call(completions: %w[a b c]) }
+    rewards = ->(completions:) { T.ones([completions.length]) }
+    assert_equal 1, trainer(reward_funcs: rewards, max_steps: 1).train.global_step
+  end
+
   def test_reused_completions
     calls = 0
     counting = lambda do |completions:|

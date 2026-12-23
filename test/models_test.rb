@@ -50,6 +50,23 @@ class ModelsTest < Minitest::Test
     refute reference.parameters.any?(&:requires_grad)
   end
 
+  # Metodę wywołuje rbtorchrl_ai, gdy tworzy sieć docelową.
+  def test_deep_copy_is_independent
+    [tiny_model, Models::SequenceClassifier.from_causal_lm(tiny_model)].each do |model|
+      model.eval
+      model.parameters.first.requires_grad_(false)
+      model.gradient_checkpointing_enable
+      copy = model.deep_copy
+      before = snapshot(model)
+      assert_instance_of model.class, copy
+      assert_equal before, snapshot(copy)
+      assert_equal model.parameters.map(&:requires_grad), copy.parameters.map(&:requires_grad)
+      refute copy.is_training
+      T::NoGradGuard.new { model.parameters.each { |parameter| parameter.add_(1.0) } }
+      assert_equal before, snapshot(copy)
+    end
+  end
+
   def test_copy_parameters_mixes_weights
     source = tiny_model(seed: 1)
     target = tiny_model(seed: 2)

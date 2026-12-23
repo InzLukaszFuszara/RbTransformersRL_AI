@@ -58,6 +58,17 @@ module RbTransformersRLAI
         raise ArgumentError, "Missing weights: #{missing.keys.join(', ')}" unless missing.empty?
       end
 
+      # Niezależna kopia o tych samych wagach, trybie pracy i uczonych parametrach. Korzysta z niej też rbtorchrl_ai,
+      # gdy tworzy sieć docelową.
+      def deep_copy
+        copy = Models.build_like(self)
+        Models.copy_parameters(self, copy)
+        parameters.zip(copy.parameters) { |source, target| target.requires_grad_(source.requires_grad) }
+        copy.gradient_checkpointing_enable if @backbone.gradient_checkpointing
+        copy.train(is_training)
+        copy
+      end
+
       # Włącza ponowne liczenie bloków w backward, patrz GradientCheckpointing.
       def gradient_checkpointing_enable
         @backbone.gradient_checkpointing = true
